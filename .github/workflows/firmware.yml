@@ -7,21 +7,33 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           path: board
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           repository: Project-Silicium/Mu-Silicium
           ref: 08427148f2f344615b0106922aefdfaea6f1269c
           path: mu
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           repository: microsoft/mu_basecore
           ref: b4c49a7fbd6172980d61960cb5a8eea5832b1fae
           path: mu/Mu_Basecore
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: Logic-Studio/UniXNU-madrid
+          ref: 6912eabdc59ddbc99ac22d772e14e31859518d6c
+          path: madrid
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: Logic-Studio/UniXNU-sm8975-common
+          ref: 5176230be635d8ea5c54af475d7ab642c3f2717e
+          path: soc
           persist-credentials: false
       - name: Host prerequisites
         run: |
@@ -29,6 +41,6 @@ jobs:
           sudo apt-get install --no-install-recommends -y clang-18 llvm-18 lld-18 uuid-dev nasm acpica-tools qemu-system-arm device-tree-compiler
           python3 -m pip install --user --break-system-packages antlr4-python3-runtime==4.13.2 regex pefile
       - name: Build SEC, DXE core and Madrid DXE
-        run: bash board/tools/build.sh mu
+        run: bash board/tools/build.sh mu madrid soc
       - name: Exercise the volatile firmware
         run: python3 board/tools/emulate.py

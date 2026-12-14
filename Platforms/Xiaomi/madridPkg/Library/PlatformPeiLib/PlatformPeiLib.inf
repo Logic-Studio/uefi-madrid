@@ -1,0 +1,28 @@
+[Defines]
+  INF_VERSION = 0x00010005
+  BASE_NAME = MadridPlatformPeiLib
+  FILE_GUID = E4E7F164-A167-481D-B4E1-BE34BAB56C49
+  MODULE_TYPE = SEC
+  LIBRARY_CLASS = PlatformPeiLib
+
+[Sources]
+  PlatformPei.c
+  MadridData.h
+
+[Packages]
+  ArmPkg/ArmPkg.dec
+  MdePkg/MdePkg.dec
+  ArtPkg/ArtPkg.dec
+
+[LibraryClasses]
+  PcdLib
+  HobLib
+
+[Guids]
+  gArtBoardInfoGuid
+
+[FixedPcd]
+  gArmTokenSpaceGuid.PcdFvBaseAddress
+  gArmTokenSpaceGuid.PcdFvSize
+  gArmTokenSpaceGuid.PcdGicDistributorBase
+  gArmTokenSpaceGuid.PcdGicRedistributorsBase

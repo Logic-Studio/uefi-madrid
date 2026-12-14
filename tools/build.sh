@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
+mu=$(realpath "$1")
+board=$(realpath "$2")
+soc=$(realpath "$3")
 cd "$(dirname "$0")/.."
-mu=$(realpath "$OLDPWD/$1")
+python3 -B tools/board.py "$board" "$soc"
 core="$mu/Mu_Basecore"
 test "$(git -C "$mu" rev-parse HEAD)" = 08427148f2f344615b0106922aefdfaea6f1269c
 test "$(git -C "$core" rev-parse HEAD)" = b4c49a7fbd6172980d61960cb5a8eea5832b1fae

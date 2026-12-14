@@ -11,6 +11,7 @@
 [Packages]
   MdePkg/MdePkg.dec
   MdeModulePkg/MdeModulePkg.dec
+  ArtPkg/ArtPkg.dec
 
 [LibraryClasses]
   UefiDriverEntryPoint
@@ -20,6 +21,11 @@
   BaseMemoryLib
   MemoryAllocationLib
   FrameBufferBltLib
+  HobLib
+  PrintLib
+
+[Guids]
+  gArtBoardInfoGuid
 
 [Protocols]
   gEfiGraphicsOutputProtocolGuid
