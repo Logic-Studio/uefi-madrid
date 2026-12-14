@@ -61,6 +61,12 @@ def verify(data):
     start, = unpack_from("<H", guided, 20)
     expanded = lzma.decompress(guided[start:], format=lzma.FORMAT_ALONE)
     nested = section(records(expanded, 0, 4, 4), 0x17)[4:]
+    verify_inner(nested)
+    print(f"AArch64 SEC + DXE Core + UniXNURamDiskDxe + MadridDxe, {len(data)} bytes, SHA256 {hashlib.sha256(data).hexdigest()}")
+    return nested
+
+
+def verify_inner(nested):
     inner = volume(nested, {
         (5, "D6A2CB7F-6A18-4E2F-B43B-9920A733700A"),
         (7, "75CA63AD-FBAE-4A06-92A0-F937C671251D"),
@@ -69,7 +75,6 @@ def verify(data):
         image = section(items, 0x10)[4:]
         pe, = unpack_from("<I", image, 60)
         require(image[:2] == b"MZ" and image[pe:pe+6] == b"PE\0\0\x64\xaa", "DXE architecture")
-    print(f"AArch64 SEC + DXE Core + UniXNURamDiskDxe + MadridDxe, {len(data)} bytes, SHA256 {hashlib.sha256(data).hexdigest()}")
 
 
 if __name__ == "__main__":
