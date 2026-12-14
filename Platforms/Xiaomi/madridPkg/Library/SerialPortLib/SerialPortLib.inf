@@ -9,6 +9,7 @@
   Serial.c
 
 [Packages]
+  ArtPkg/ArtPkg.dec
   MdePkg/MdePkg.dec
   ArmPkg/ArmPkg.dec
   SiliciumPkg/SiliciumPkg.dec
