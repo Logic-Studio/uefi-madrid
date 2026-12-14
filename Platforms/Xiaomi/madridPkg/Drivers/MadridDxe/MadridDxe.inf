@@ -26,6 +26,7 @@
 
 [Guids]
   gArtBoardInfoGuid
+  gMadridEntryArgGuid
 
 [Protocols]
   gEfiGraphicsOutputProtocolGuid

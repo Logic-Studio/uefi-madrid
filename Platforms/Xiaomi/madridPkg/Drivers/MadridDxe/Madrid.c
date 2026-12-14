@@ -141,6 +141,12 @@ GetBoard (VOID)
     return NULL;
   }
   Board = GET_GUID_HOB_DATA (Hob);
+  Hob = GetFirstGuidHob (&gMadridEntryArgGuid);
+  if ((Hob == NULL) || (GET_GUID_HOB_DATA_SIZE (Hob) != sizeof (UINT64)) ||
+      (ReadUnaligned64 (GET_GUID_HOB_DATA (Hob)) != MADRID_LAB_DTB) ||
+      (SwapBytes32 (ReadUnaligned32 ((UINT32 *)(UINTN)MADRID_LAB_DTB)) != 0xD00DFEED)) {
+    return NULL;
+  }
   if ((Board->Version != ART_BOARD_VERSION) || (Board->TimerHz != 19200000) ||
       (Board->GicD != 0x17000000) || (Board->GicR != 0x17080000) ||
       (Board->Width != 1208) || (Board->Height != 2624) ||

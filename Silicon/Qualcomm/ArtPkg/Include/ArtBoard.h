@@ -23,5 +23,7 @@ typedef struct {
   ART_EXCLUSION Fixed[64];
 } ART_BOARD_INFO;
 
+#define MADRID_LAB_DTB  0x41300000ULL
 extern EFI_GUID gArtBoardInfoGuid;
+extern EFI_GUID gMadridEntryArgGuid;
 #endif

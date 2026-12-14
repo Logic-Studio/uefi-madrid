@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tomllib
+import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = tomllib.loads((ROOT / "Resources/Configs/madrid.toml").read_text())
@@ -34,7 +35,9 @@ def generate(board, soc):
     dtb.parent.mkdir(exist_ok=True)
     subprocess.run(["dtc", "-I", "dts", "-O", "dtb", "-i", soc / "dts", "-i", board / "dts",
                     "-o", dtb, board / "dts/madrid.dts"], check=True)
-    tree = nodes(dtb.read_bytes())
+    blob = dtb.read_bytes()
+    require(len(blob) <= 0x10000, "DTB exceeds lab slot")
+    tree = nodes(blob)
     root = tree["/"]
     require(strings(root["compatible"]) == ["xiaomi,madrid", "qcom,sm8975"] and
             cells(root["qcom,board-id"]) == [0x10008, 0] and
@@ -73,7 +76,9 @@ def generate(board, soc):
                    for v in mem["fixed"].values())
     require((len(spans), len(mem["dynamic"]), len(mem["other"])) == (64, 12, 1), "reservation count")
     rows = ["// Generated from UniXNU-madrid. Ranges are exclusions, never RAM grants.",
-            "STATIC CONST ART_BOARD_INFO mMadrid = {",
+            f"#define MADRID_FDT_SIZE {len(blob)}",
+            f"#define MADRID_FDT_CRC {zlib.crc32(blob):#x}U",
+            "STATIC ART_BOARD_INFO mMadrid = {",
             f"  ART_BOARD_VERSION, {timer}, {cells(gic['reg'])[1]:#x}, {cells(gic['reg'])[5]:#x},",
             "  { " + ", ".join(hex(reg[1]) for reg, _, _ in cpus) + " },",
             f"  {dims[0][0]}, {dims[0][1]}, {dims[1][0]}, {dims[1][1]},",

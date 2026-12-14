@@ -21,11 +21,11 @@ done
 make -C "$EDK_TOOLS_PATH/Source/C" -j4 GenFw GenFv GenFfs GenSec LzmaCompress GenCrc32 TianoCompress VfrCompile > Conf/host.log
 build -p Platforms/Xiaomi/madridPkg/madrid.dsc -a AARCH64 -b RELEASE -t CLANGPDB -n 4 \
   -D FD_BASE=0x41000000 -D FD_SIZE=0x200000 -D FD_BLOCKS=512 > Conf/build.log 2>&1 || {
-    grep -i -C 3 -E 'error|not found|exception|failed' Conf/build.log | head -100 || true
+    grep -i -C 3 -E 'error:|: error |not found|exception:|failed to' Conf/build.log | head -100 || true
     tail -20 Conf/build.log
     exit 1
   }
 fd=Build/Madrid/RELEASE_CLANGPDB/FV/SILICIUM_UEFI.fd
 test "$(stat -c %s "$fd")" = 2097152
-sha256sum "$fd"
+python3 tools/verify.py
 tail -12 Conf/build.log
