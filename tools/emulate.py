@@ -115,8 +115,10 @@ if __name__ == "__main__":
     if not output.startswith(expected):
         raise SystemExit("platform or storage failed")
     menu = output[len(expected):]
-    for marker in (b"UNIXNU: ui: graphics 1208x2624", b"default 0 'madrid-tools'",
-                   b"input yes", b"menu: key 1, booting 0", b"menu: enter, booting 1",
+    for marker in (rb"UNIXNU: config: loaded \EFI\UniXNU\unixnu.toml",
+                   b"config: 2 entries", b"UNIXNU: ui: graphics 1208x2624", b"portrait layout", b"default 0 'madrid-tools'",
+                   b"input yes", b"menu: key 1, booting 0", b"default 0 'back'",
+                   b"menu: enter, booting 1",
                    b"MADRID:TOOL PRIMARY OK", b"menu: key 1, booting 0",
                    b"menu: key 2, booting 1", b"UNIXNU: action: exit"):
         _, found, menu = menu.partition(marker)
