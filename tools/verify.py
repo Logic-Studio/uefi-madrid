@@ -1,4 +1,4 @@
-"""Check the actual FD including its LZMA nested FV. Only three AArch64 images allowed."""
+"""Check the actual FD including its LZMA nested FV. Only four AArch64 images allowed."""
 import hashlib
 import lzma
 from struct import unpack_from
@@ -34,10 +34,10 @@ def volume(data, expected):
         kind = entry[18]
         if kind == 0xf0:  # FFS padding, may contain FV extended header
             continue
-        require(kind in expected and guid(entry) == expected[kind] and kind not in files,
+        require((kind, guid(entry)) in expected and (kind, guid(entry)) not in files,
                 f"unexpected FFS type {kind:#x} {guid(entry)}")
-        files[kind] = list(records(entry, 24, 4, 4))
-    require(files.keys() == expected.keys(), "missing firmware module")
+        files[kind, guid(entry)] = list(records(entry, 24, 4, 4))
+    require(files.keys() == expected, "missing firmware module")
     return files
 
 
@@ -51,22 +51,25 @@ def verify(data):
     require(len(data) == CONFIG["uefi_fd"]["size"], "FD size")
     branch, = unpack_from("<I", data)
     require(branch >> 26 == 5 and 0 < ((branch & 0x3ffffff) << 2) < len(data), "reset vector")
-    outer = volume(data, {3: "9AFFB503-E643-4141-8B90-17E8588B1D35",
-                          11: "379E03B3-64B4-4FD3-BAC7-14DA4AEDA0C9"})
-    te = section(outer[3], 0x12)[4:]
+    sec = (3, "9AFFB503-E643-4141-8B90-17E8588B1D35")
+    fv = (11, "379E03B3-64B4-4FD3-BAC7-14DA4AEDA0C9")
+    outer = volume(data, {sec, fv})
+    te = section(outer[sec], 0x12)[4:]
     require(te[:4] == b"VZ\x64\xaa", "SEC architecture")
-    guided = section(outer[11], 2)
+    guided = section(outer[fv], 2)
     require(guid(guided[4:]) == "EE4E5898-3914-4259-9D6E-DC7BD79403CF", "LZMA GUID")
     start, = unpack_from("<H", guided, 20)
     expanded = lzma.decompress(guided[start:], format=lzma.FORMAT_ALONE)
     nested = section(records(expanded, 0, 4, 4), 0x17)[4:]
-    inner = volume(nested, {5: "D6A2CB7F-6A18-4E2F-B43B-9920A733700A",
-                            7: "D7C2F20F-1718-4492-85AF-92AF92FBB243"})
+    inner = volume(nested, {
+        (5, "D6A2CB7F-6A18-4E2F-B43B-9920A733700A"),
+        (7, "75CA63AD-FBAE-4A06-92A0-F937C671251D"),
+        (7, "D7C2F20F-1718-4492-85AF-92AF92FBB243")})
     for items in inner.values():
         image = section(items, 0x10)[4:]
         pe, = unpack_from("<I", image, 60)
         require(image[:2] == b"MZ" and image[pe:pe+6] == b"PE\0\0\x64\xaa", "DXE architecture")
-    print(f"AArch64 SEC + DXE Core + MadridDxe, {len(data)} bytes, SHA256 {hashlib.sha256(data).hexdigest()}")
+    print(f"AArch64 SEC + DXE Core + UniXNURamDiskDxe + MadridDxe, {len(data)} bytes, SHA256 {hashlib.sha256(data).hexdigest()}")
 
 
 if __name__ == "__main__":

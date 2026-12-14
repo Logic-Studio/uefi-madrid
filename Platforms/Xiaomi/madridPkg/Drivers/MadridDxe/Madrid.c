@@ -285,6 +285,8 @@ CheckPlatform (VOID)
   return Syndrome == 0xF2000020;
 }
 
+BOOLEAN CheckRamDisk (VOID);
+
 EFI_STATUS EFIAPI
 MadridEntry (EFI_HANDLE Image, EFI_SYSTEM_TABLE *Table)
 {
@@ -311,7 +313,12 @@ MadridEntry (EFI_HANDLE Image, EFI_SYSTEM_TABLE *Table)
     } else {
       Log ("MADRID:ISOLATED\n");
       if (DrawStatus (Main, FALSE) && DrawStatus (Rear, TRUE) && Checksum (Main) == Main->Crc) {
-        Log ("MADRID:HALT\n");
+        if (CheckRamDisk ()) {
+          Log ("MADRID:05 UniXNURamDiskDxe 8x512 READONLY OK\n");
+          Log ("MADRID:HALT\n");
+        } else {
+          Log ("MADRID:E05 BLOCKIO\n");
+        }
       } else {
         Log ("MADRID:E04 STATUS\n");
       }

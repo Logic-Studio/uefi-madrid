@@ -22,6 +22,7 @@
   *_CLANGPDB_AARCH64_DLINK_FLAGS = /ALIGN:0x1000
 
 [LibraryClasses]
+  FdtLib|MdePkg/Library/BaseFdtLib/BaseFdtLib.inf
   CompilerIntrinsicsLib|MdePkg/Library/CompilerIntrinsicsLib/CompilerIntrinsicsLib.inf
   ArmLib|MdePkg/Library/ArmLib/ArmBaseLib.inf
   ArmSmcLib|MdePkg/Library/ArmSmcLib/ArmSmcLib.inf
@@ -94,4 +95,5 @@
       NULL|MdeModulePkg/Library/LzmaCustomDecompressLib/LzmaCustomDecompressLib.inf
   }
   MdeModulePkg/Core/Dxe/DxeMain.inf
+  UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.inf
   madridPkg/Drivers/MadridDxe/MadridDxe.inf

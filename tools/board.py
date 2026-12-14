@@ -64,7 +64,7 @@ def generate(board, soc):
     dtb = ROOT / "Build/madrid.dtb"
     dtb.parent.mkdir(exist_ok=True)
     # Inject only into the temporary lab DT. The input tree stays unchanged.
-    fixture = b"MADRID-TEST-ONLY" * 256
+    fixture = b"".join(bytes((lba,)) * 512 for lba in range(1, 9))
     (dtb.parent / "fixture.bin").write_bytes(fixture)
     source = dtb.with_suffix(".dts")
     source.write_bytes((board / "dts/madrid.dts").read_bytes() +
