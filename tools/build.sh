@@ -3,6 +3,12 @@ set -euo pipefail
 mu=$(realpath "$1")
 board=$(realpath "$2")
 soc=$(realpath "$3")
+unixnu=$(realpath "${4:?expected UniXNU checkout as argument 4}")
+test "$(git -C "$unixnu" rev-parse HEAD)" = 46e733132a52b16fb92f12802cfbe244814e6f2b
+git -C "$unixnu" diff --quiet HEAD -- package/UniXNUPkg/Driver/UniXNURamDiskDxe
+fdt="$mu/Mu_Basecore/MdePkg/Library/BaseFdtLib/libfdt"
+test "$(git -C "$fdt" rev-parse HEAD)" = cfff805481bdea27f900c32698171286542b8d3c
+git -C "$fdt" diff --quiet HEAD -- libfdt
 cd "$(dirname "$0")/.."
 python3 -B tools/board.py "$board" "$soc"
 core="$mu/Mu_Basecore"
@@ -10,7 +16,7 @@ test "$(git -C "$mu" rev-parse HEAD)" = 08427148f2f344615b0106922aefdfaea6f1269c
 test "$(git -C "$core" rev-parse HEAD)" = b4c49a7fbd6172980d61960cb5a8eea5832b1fae
 export WORKSPACE="$PWD" CONF_PATH="$PWD/Conf" PYTHON_COMMAND=python3
 export CLANG_BIN=/usr/lib/llvm-18/bin/
-export PACKAGES_PATH="$PWD/Platforms/Xiaomi:$PWD/Silicon/Qualcomm:$mu/Silicon/Silicium:$core"
+export PACKAGES_PATH="$PWD/Platforms/Xiaomi:$PWD/Silicon/Qualcomm:$mu/Silicon/Silicium:$core:$unixnu/package"
 export EDK_TOOLS_PATH="$core/BaseTools"
 export PATH="$EDK_TOOLS_PATH/BinWrappers/PosixLike:$EDK_TOOLS_PATH/Source/C/bin:$CLANG_BIN:$PATH"
 export SOURCE_DATE_EPOCH=1797120000

@@ -6,6 +6,7 @@
   ENTRY_POINT = MadridEntry
 
 [Sources]
+  RamDisk.c
   Madrid.c
   VirtProbe.S
 
@@ -30,7 +31,9 @@
   gMadridEntryArgGuid
 
 [Protocols]
+  gEfiBlockIoProtocolGuid
+  gEfiDevicePathProtocolGuid
   gEfiGraphicsOutputProtocolGuid
 
 [Depex]
-  TRUE
+  gEfiBlockIoProtocolGuid

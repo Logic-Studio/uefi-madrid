@@ -93,7 +93,8 @@ if __name__ == "__main__":
                 f"MADRID:GOP 596x976 stride=640 CRC32={zlib.crc32(rear):08X}\n"
                 "MADRID:ISOLATED\n"
                 f"MADRID:04 STATUS0 CRC32={status_crc(False):08X}\n"
-                f"MADRID:04 STATUS1 CRC32={status_crc(True):08X}\nMADRID:HALT\n").encode()
+                f"MADRID:04 STATUS1 CRC32={status_crc(True):08X}\n"
+                "MADRID:05 UniXNURamDiskDxe 8x512 READONLY OK\nMADRID:HALT\n").encode()
     output = run(True)
     print(output[:4096].decode("ascii", errors="replace"))
     # PrintLib.AsciiSPrint expands LF into CRLF, direct SerialPortWrite does not.

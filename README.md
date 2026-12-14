@@ -1,6 +1,6 @@
-# uefi-madrid · v0.2.x 离线验证
+# uefi-madrid · v0.3.0 · UniXNU RAM-disk 离线集成
 
-面向 Xiaomi 18 Pro Max（madrid，SM8975 Art / ArtP）的 [Mu-Silicium](https://github.com/Project-Silicium/Mu-Silicium/tree/08427148f2f344615b0106922aefdfaea6f1269c) 最小 AArch64 平台。延续 [UniXNU-madrid 的 iOS 27.0.1 配置](https://github.com/Logic-Studio/UniXNU-madrid/tree/8819a879cafe04186fc8dd342baa2bff69c878ff)。本阶段的验收终点是 QEMU 中的 Madrid DXE 自检。
+面向 Xiaomi 18 Pro Max（madrid，SM8975 Art / ArtP）的 [Mu-Silicium](https://github.com/Project-Silicium/Mu-Silicium/tree/08427148f2f344615b0106922aefdfaea6f1269c) 最小 AArch64 平台。延续 [UniXNU-madrid 的 iOS 27.0.1 配置](https://github.com/Logic-Studio/UniXNU-madrid/tree/8819a879cafe04186fc8dd342baa2bff69c878ff)。本阶段在 QEMU 中运行上游 UniXNURamDiskDxe，验证从入口设备树到只读 Block I/O 的交接。
 
 **仅限主机离线验证。禁止在手机上启动或刷入此 FD。** 物理内存、入口状态和原厂引导链尚未确认。仓库不生成 Android 启动镜像，不发布固件二进制。没有 BootShim、BDS、变量存储、分区驱动或重启流程。不得改动任何系统分区、槽位或 `persist`。
 
@@ -25,14 +25,20 @@
 
 ## 启动诊断与交接验证
 
-当前完成 v0.2.0 的主机验证部分。真机首启仍待验证。模拟器启动顺序如下。
+本轮延续 v0.2.x 的平台诊断。真机首启仍待验证。模拟器启动顺序如下。
 
 1. SEC 和 DXE 向同一 1024 字节内存环写入串口记录。阶段 01 对照交接前缀，并在独立缓冲中测试回绕。日志只存在于本次虚拟机内存。
 2. [VirtProbe.S](Platforms/Xiaomi/madridPkg/Drivers/MadridDxe/VirtProbe.S) 检查虚拟计数器频率非零且计数递增，查询 QEMU 的 PSCI_VERSION（HVC）。DXE 只读两个 PIDR2 确认模拟 GICv3。Madrid 运行树描述的是 SMC。这里没有设置中断路由、启动次核或编程手机计时器。
 3. 阶段 03 暂存 EL1 向量基址和中断掩码，执行一次受控 BRK。仅恢复本测试指令产生的断点，核对 ESR 为 F2000020，其他异常停在等待循环。此测试不提供通用崩溃转储。
 4. 阶段 04 在四色条测试之后显示主屏 “8975 04” 和背屏 “04”。宿主独立校验两个旋转方向的字形和整帧内容。
 
-构建只向临时 DTS 添加 64 位 chosen initrd 边界，指向 4096 字节的固定测试数据。SEC 根据编译时的完整 FDT 和数据 CRC32 检查一致性。E10 表示 FDT 或 GIC PCD 不匹配，E11 表示数据缺失或损坏，两者均在 DXE 前返回。CRC 仅用于测试。没有文件系统、可执行负载或真机交接。
+5. [RamDisk.c](Platforms/Xiaomi/madridPkg/Drivers/MadridDxe/RamDisk.c) 检查唯一的 Block I/O 句柄和 UniXNU 设备路径 GUID。读取全部 8 个扇区并逐字节核对，再检查错误媒体 ID、非整扇区长度、跨末端访问、越界 LBA 和写保护。仅对已识别的模拟 RAM 盘请求写入并要求返回 EFI_WRITE_PROTECTED，最后重读末扇区。成功日志为 `MADRID:05 UniXNURamDiskDxe 8x512 READONLY OK`。协议未发布时 MadridDxe 不会被调度，宿主检查失败。
+
+## 上游驱动与测试介质
+
+构建直接使用 [UniXNU 46e7331 的 INF 和 C 源文件](https://github.com/UniXNU/UniXNU/tree/46e733132a52b16fb92f12802cfbe244814e6f2b/package/UniXNUPkg/Driver/UniXNURamDiskDxe)。BaseFdtLib 使用 Mu_Basecore 固定的 libfdt。驱动先读取 SEC 给出的入口 HOB，解析 /chosen 并发布只读块设备。MadridDxe 的调度依赖 gEfiBlockIoProtocolGuid。诊断应用 Probe 与此路径无关。
+
+构建只向临时 DTS 添加 64 位 chosen initrd 边界，指向 4096 字节的原始测试数据，每扇区 512 字节，分别填充 0x01 至 0x08。SEC 根据编译时的完整 FDT 和数据 CRC32 检查一致性。E10 表示 FDT 或 GIC PCD 不匹配，E11 表示数据缺失或损坏，两者均在 DXE 前返回。CRC 仅用于测试。没有文件系统、可执行负载或真机交接。
 
 ## 复现
 
@@ -42,6 +48,9 @@
 git clone --no-checkout https://github.com/Project-Silicium/Mu-Silicium.git ../mu
 git -C ../mu checkout --detach 08427148f2f344615b0106922aefdfaea6f1269c
 git -C ../mu submodule update --init Mu_Basecore
+git -C ../mu/Mu_Basecore submodule update --init MdePkg/Library/BaseFdtLib/libfdt
+git clone --no-checkout https://github.com/UniXNU/UniXNU.git ../unixnu
+git -C ../unixnu checkout --detach 46e733132a52b16fb92f12802cfbe244814e6f2b
 git clone --no-checkout https://github.com/Logic-Studio/UniXNU-madrid.git ../madrid
 git -C ../madrid fetch origin 8819a879cafe04186fc8dd342baa2bff69c878ff
 git -C ../madrid checkout --detach 8819a879cafe04186fc8dd342baa2bff69c878ff
@@ -50,12 +59,12 @@ git -C ../soc fetch origin 5176230be635d8ea5c54af475d7ab642c3f2717e
 git -C ../soc checkout --detach 5176230be635d8ea5c54af475d7ab642c3f2717e
 
 python3 tools/test_map.py -v
-bash tools/build.sh ../mu ../madrid ../soc
+bash tools/build.sh ../mu ../madrid ../soc ../unixnu
 python3 tools/test_fd.py
 python3 tools/emulate.py
 ```
 
-[DSC](Platforms/Xiaomi/madridPkg/madrid.dsc) 和 [FDF](Platforms/Xiaomi/madridPkg/madrid.fdf) 生成 `Build/Madrid/RELEASE_CLANGPDB/FV/SILICIUM_UEFI.fd`。构建脚本调用 [verify.py](tools/verify.py) 检查 2 MiB 大小、AArch64 分支、内外 FV 头和校验和、LZMA 解压、FFS 类型及 GUID，以及 SEC 的 TE 与两个 DXE 的 PE 机器类型。SHA-256 随每次构建记录在日志中。
+[DSC](Platforms/Xiaomi/madridPkg/madrid.dsc) 和 [FDF](Platforms/Xiaomi/madridPkg/madrid.fdf) 生成 `Build/Madrid/RELEASE_CLANGPDB/FV/SILICIUM_UEFI.fd`。构建脚本调用 [verify.py](tools/verify.py) 检查 2 MiB 大小、AArch64 分支、内外 FV 头和校验和、LZMA 解压、FFS 类型及 GUID，以及 SEC 的 TE 与DXE Core 和两个驱动的 PE 机器类型。SHA-256 随每次构建记录在日志中。
 
 ## 模拟边界
 
@@ -73,6 +82,6 @@ python3 tools/emulate.py
 | 0x41500000 – 0x41501000 | 测试 initrd |
 | 0x42000000 – 0x50000000 | DXE 堆及临时帧缓冲 |
 
-[模拟器测试](tools/emulate.py) 使用单核 Cortex-A72、EL1、256 MiB RAM，不接磁盘或网络。无检查字时应无串口输出，缺失 FDT、缺失或损坏测试数据时应报告相应错误码。正常输入须完成四个阶段并输出 HALT。宿主限时终止等待中的 QEMU。入口检查用于防止误用，不能保证手机启动安全。
+[模拟器测试](tools/emulate.py) 使用单核 Cortex-A72、EL1、256 MiB RAM，不接磁盘或网络。无检查字时应无串口输出，缺失 FDT、缺失或损坏测试数据时应报告相应错误码。正常输入须完成五个阶段并输出 HALT。宿主限时终止等待中的 QEMU。入口检查用于防止误用，不能保证手机启动安全。
 
-该配置没有编程 SM8975 的 GIC、定时器、SMMU、UFS、UART 或 DSI。仍需只读证据确认固件可分配内存和具名动态保留区、引导参数、可继承的帧缓冲地址及行跨度、正常系统恢复路径。完整 [UniXNU 固件集成](https://unixnu.com/porting/uefi-firmware) 还需 RAM-disk、DiskIo、FAT、菜单和 DarwinBoot 交接。本阶段不包含这些模块，不修改 Madrid 的 `example = true` 保护，也不表示 iOS 或 XNU 可启动。
+该配置没有编程 SM8975 的 GIC、定时器、SMMU、UFS、UART 或 DSI。仍需只读证据确认固件可分配内存和具名动态保留区、引导参数、可继承的帧缓冲地址及行跨度、正常系统恢复路径。完整 [UniXNU 固件集成](https://unixnu.com/porting/uefi-firmware) 还需 DiskIo、FAT、菜单和 DarwinBoot 交接。本阶段未验证 UNXNFAT1 压缩介质，也不包含这些模块，不修改 Madrid 的 `example = true` 保护，也不表示 iOS 或 XNU 可启动。
