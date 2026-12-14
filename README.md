@@ -1,10 +1,14 @@
-# uefi-madrid · v0.3.7 · UniXNU Boot Menu
+# uefi-madrid · v0.3.8 · Madrid Hardware Bring-up
 
-面向 Xiaomi 18 Pro Max（madrid，SM8975 Art / ArtP）的 [Mu-Silicium](https://github.com/Project-Silicium/Mu-Silicium/tree/08427148f2f344615b0106922aefdfaea6f1269c) 最小 AArch64 平台。延续 [UniXNU-madrid 的 iOS 27.0.1 配置](https://github.com/Logic-Studio/UniXNU-madrid/tree/8819a879cafe04186fc8dd342baa2bff69c878ff)。本阶段在 QEMU 中从只读 FAT12 卷加载配置，运行上游 UniXNU 图形菜单和 Madrid 诊断插件。
+面向 Xiaomi 18 Pro Max（madrid，SM8975 Art / ArtP）的 [Mu-Silicium](https://github.com/Project-Silicium/Mu-Silicium/tree/08427148f2f344615b0106922aefdfaea6f1269c) 最小 AArch64 平台。延续 [UniXNU-madrid 的 iOS 27.0.1 配置](https://github.com/Logic-Studio/UniXNU-madrid/tree/8819a879cafe04186fc8dd342baa2bff69c878ff)。v0.3.7 在 QEMU 中从只读 FAT12 卷加载配置，运行上游 UniXNU 图形菜单和 Madrid 诊断插件。
 
 **仅限主机离线验证。禁止在手机上启动或刷入此 FD。** 物理内存、入口状态和原厂引导链尚未确认。仓库不生成 Android 启动镜像，不发布固件二进制。没有 BootShim、BDS、变量存储、分区驱动或重启流程。不得改动任何系统分区、槽位或 `persist`。
 
 [v0.2.2–v0.2.5 交接记录](Probe/Handoff.md)列出了原厂内存图、主屏 GOP 继承条件和未验证项。独立 EFI 应用与平台 FD 分开编译。
+
+## v0.3.8 真机观测与独立探针
+
+[硬件交接记录](Probe/Handoff.md)涵盖本次 Android 只读采样和剩余阻塞项。[独立 ARM64 探针](Probe/README.md)只在宿主模拟服务中取样。QEMU 菜单保持 v0.3.7 的测试配置。两个目标分开构建，不将原厂地址写入 QEMU 的内存映射。
 
 ## 从设备树到 DXE
 

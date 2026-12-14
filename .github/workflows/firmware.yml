@@ -62,6 +62,10 @@ jobs:
         run: |
           python3 board/tools/stock.py madrid
           python3 board/tools/test_stock.py -v
+      - name: Compare Madrid hardware observations without ADB
+        run: |
+          python3 board/tools/bringup.py madrid
+          python3 board/tools/test_bringup.py madrid -v
       - name: Decode FAT12 geometry and menu config
         run: python3 board/tools/test_fat.py -v
       - name: Check memory boundaries

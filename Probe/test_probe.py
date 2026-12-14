@@ -15,6 +15,8 @@ from unicorn.arm64_const import (UC_ARM64_REG_X0 as X0, UC_ARM64_REG_X1 as X1,
 pe = pefile.PE("Build/OfflineProbe/MadridProbe.offline.efi")
 assert pe.FILE_HEADER.Machine == 0xAA64 and pe.OPTIONAL_HEADER.Subsystem == 10
 assert not hasattr(pe, "DIRECTORY_ENTRY_IMPORT")
+report, = [sym.address for sym in pe.DIRECTORY_ENTRY_EXPORT.symbols
+           if sym.name == b"MadridObservation"]
 image = pe.get_memory_mapped_image(ImageBase=0x300000)
 stock = json.loads(Path("Resources/Configs/stock.json").read_text())
 low, high = [int(x, 16) for x in stock["stock_only"]["Display_Reserved"]]
@@ -35,8 +37,10 @@ def run(case, expected):
         write(address, pack("<Q", value))
 
     write(st, b"IBI SYST")
+    put(st + 12, 0 if case == "short_st" else 120)
+    put(bs + 12, 0 if case == "short_bs" else 376)
     put(st + 56, 123)
-    put(st + 64, out)
+    put(st + 64, 0 if case == "headless" else out)
     put(st + 96, bs)
     write(bs, b"BOOTSERV")
     put(bs + 152, handle)
@@ -48,13 +52,14 @@ def run(case, expected):
     length = pitch * 2624 * 4
     fb = dict(outside=low-4, overrun=high-length+4, misaligned=low+1,
               edge=high-length).get(case, low+4096)
-    write(mode, pack("<IIQQQQ", 1, 0, info, 36, fb, 1 if case == "short" else length))
+    write(mode, pack("<IIQQQQ", 1, int(case == "mode"), info, 36, fb, 1 if case == "short" else length))
     write(info, pack("<9I", 0, 596 if case == "other" else 1208, 2624,
                      fmt, 0, 0, 0, 0, pitch))
     write(handle, b"\xc0\x03\x5f\xd6" * 3)  # ret
-    lines = []
+    calls = []
 
     def service(uc, addr, size, data):
+        calls.append(addr)
         status = 0
         if addr == handle:
             assert reg(X0) == 123
@@ -79,13 +84,20 @@ def run(case, expected):
                 write(reg(X1), descriptor)
             if case == "overflow":
                 put(reg(X1) + 24, 1 << 62)
+            if case == "alias":
+                put(reg(X1) + 48 + 8, 0x10001000)
+            if case == "zero":
+                put(reg(X1) + 24, 0)
+            if case == "large":
+                put(reg(X0), 131120)
+            if case == "unaligned":
+                put(reg(X1) + 8, 1)
+            if case == "no_ram":
+                put(reg(X1) + 48, 0)
             if case == "full":
                 status = ERROR | 5
-        elif addr == output:
-            assert reg(X0) == out
-            lines.append(read(reg(X1), 160).decode("utf-16le").split("\0")[0])
-            if case == "console":
-                status = ERROR | 7
+        else:
+            raise AssertionError("unexpected console call")
         uc.reg_write(X0, status)
 
     cpu.hook_add(UC_HOOK_CODE, service, begin=handle, end=output)
@@ -98,7 +110,7 @@ def run(case, expected):
     saved = {getattr(arm, f"UC_ARM64_REG_X{i}"): 0xabc000 + i for i in range(19, 30)}
     for register, value in saved.items():
         cpu.reg_write(register, value)
-    cpu.reg_write(X0, 0x1234)
+    cpu.reg_write(X0, 0 if case == "no_image" else 0x1234)
     cpu.reg_write(LR, done)
     cpu.reg_write(X1, st if case != "null" else 0)
     cpu.emu_start(base + pe.OPTIONAL_HEADER.AddressOfEntryPoint, done + 4, count=50000)
@@ -106,16 +118,19 @@ def run(case, expected):
     assert all(reg(k) == v for k, v in saved.items())
     assert reg(X0) == expected, (case, hex(reg(X0)))
     assert reg(SP) == 0x51fff0 and read(st, 0x7000) == before
+    values = unpack("<7Q", read(base + report, 56))
     if not expected:
-        assert [int(line.split("=")[1], 16) for line in lines] == [
-            pitch, fmt, fb, length, 4096]
+        assert calls == [handle, memory]
+        assert values == (int.from_bytes(b"MD38", "little"), pitch, fmt, fb, length, 4096, 3)
     else:
-        assert len(lines) == int(case == "console")
+        assert values[0] == 0
     print(case, "OK")
 
 
 for name, code in dict(ok=0, null=3, missing=14, other=3, short=3, blt=3,
-                       bad=33, full=5, console=7, outside=3, overrun=3, edge=0,
+                       bad=33, full=5, headless=0, outside=3, overrun=3, edge=0,
                        misaligned=3, mask=3, bgr=0, padded=0, absent=3, free=3,
-                       partial=3, runtime=3, duplicate=3, overflow=33).items():
+                       partial=3, runtime=3, duplicate=33, overflow=33,
+                       alias=33, zero=33, large=33, unaligned=33, no_ram=14,
+                       no_image=3, short_st=3, short_bs=3, mode=6).items():
     run(name, ERROR | code if code else 0)
