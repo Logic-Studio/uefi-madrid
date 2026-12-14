@@ -57,7 +57,7 @@ def run(cookie, dtb=True, fixture=True, altered=None, argument=0x41300000):
     cmd += ["-device", f"loader,file={fd},addr={base:#x},force-raw=on",
             "-device", f"loader,file={shim},addr=0x40ff1000,cpu-num=0,force-raw=on"]
     try:
-        result = subprocess.run(cmd, capture_output=True, timeout=8 if argument == 0x41300000 and cookie and dtb and fixture and not altered else 2)
+        result = subprocess.run(cmd, input=b"1j\rx12", capture_output=True, timeout=12 if argument == 0x41300000 and cookie and dtb and fixture and not altered else 2)
     except subprocess.TimeoutExpired as exc:
         return exc.stdout or b""
     raise SystemExit(f"QEMU stopped early {result.returncode}: {result.stderr[:1024]!r}")
@@ -94,7 +94,7 @@ if __name__ == "__main__":
                 "MADRID:ISOLATED\n"
                 f"MADRID:04 STATUS0 CRC32={status_crc(False):08X}\n"
                 f"MADRID:04 STATUS1 CRC32={status_crc(True):08X}\n"
-                "MADRID:05 UniXNURamDiskDxe 8x512 READONLY OK\nMADRID:HALT\n").encode()
+                "MADRID:05 UniXNURamDiskDxe 2048x512 READONLY OK\nMADRID:06 DiskIo FAT12 unixnu.toml OK\n").encode()
     output = run(True)
     print(output[:4096].decode("ascii", errors="replace"))
     # PrintLib.AsciiSPrint expands LF into CRLF, direct SerialPortWrite does not.
@@ -104,5 +104,15 @@ if __name__ == "__main__":
     if not probe or not 2 <= int(probe[1], 16) < 0x20000:
         raise SystemExit("virt platform diagnostics failed")
     expected = expected.replace(b"MADRID:SM8975 HOB OK\n", b"MADRID:SM8975 HOB OK\n" + probe[0])
-    if output != expected:
+    if not output.startswith(expected):
+        raise SystemExit("platform or storage failed")
+    menu = output[len(expected):]
+    for marker in (b"UNIXNU: ui: graphics 1208x2624", b"default 0 'madrid-tools'",
+                   b"input yes", b"menu: key 1, booting 0", b"menu: enter, booting 1",
+                   b"MADRID:TOOL PRIMARY OK", b"menu: key 1, booting 0",
+                   b"menu: key 2, booting 1", b"UNIXNU: action: exit"):
+        _, found, menu = menu.partition(marker)
+        if not found:
+            raise SystemExit(f"missing menu marker {marker!r}")
+    if not menu.endswith(b"MADRID:07 MENU RETURN OK\nMADRID:HALT\n"):
         raise SystemExit(f"expected {expected!r}, received {output[:1024]!r}")

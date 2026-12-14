@@ -1,0 +1,21 @@
+version = 1
+[boot]
+timeout = -1
+default = "madrid-tools"
+
+[ui]
+title = "UniXNU  /  Madrid"
+console = "graphics"
+layout = "portrait"
+
+[[entry]]
+id = "madrid-tools"
+title = "Tools"
+type = "action"
+action = "tools"
+
+[[entry]]
+id = "exit"
+title = "Return to firmware"
+type = "action"
+action = "exit"

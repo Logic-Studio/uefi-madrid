@@ -5,7 +5,7 @@ board=$(realpath "$2")
 soc=$(realpath "$3")
 unixnu=$(realpath "${4:?expected UniXNU checkout as argument 4}")
 test "$(git -C "$unixnu" rev-parse HEAD)" = 46e733132a52b16fb92f12802cfbe244814e6f2b
-git -C "$unixnu" diff --quiet HEAD -- package/UniXNUPkg/Driver/UniXNURamDiskDxe
+git -C "$unixnu" diff --quiet HEAD -- package/UniXNUPkg
 fdt="$mu/Mu_Basecore/MdePkg/Library/BaseFdtLib/libfdt"
 test "$(git -C "$fdt" rev-parse HEAD)" = cfff805481bdea27f900c32698171286542b8d3c
 git -C "$fdt" diff --quiet HEAD -- libfdt

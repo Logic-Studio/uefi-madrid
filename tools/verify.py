@@ -1,4 +1,4 @@
-"""Check the actual FD including its LZMA nested FV. Only four AArch64 images allowed."""
+"""Check the actual FD including its LZMA nested FV. Only eight AArch64 images allowed."""
 import hashlib
 import lzma
 from struct import unpack_from
@@ -62,15 +62,23 @@ def verify(data):
     expanded = lzma.decompress(guided[start:], format=lzma.FORMAT_ALONE)
     nested = section(records(expanded, 0, 4, 4), 0x17)[4:]
     verify_inner(nested)
-    print(f"AArch64 SEC + DXE Core + UniXNURamDiskDxe + MadridDxe, {len(data)} bytes, SHA256 {hashlib.sha256(data).hexdigest()}")
+    print(f"AArch64 SEC + DXE Core + UniXNURamDiskDxe + DiskIo + English + FAT + UniXNU + MadridDxe, {len(data)} bytes, SHA256 {hashlib.sha256(data).hexdigest()}")
     return nested
 
 
 def verify_inner(nested):
+    order = (2, "FC510EE7-FFDC-11D4-BD41-0080C73C8881")
+    storage = ["CD3BAFB6-50FB-4FE8-8E4E-AB74D2C1A600",
+               "6B38F7B4-AD98-40E9-9093-ACA2B5A253C4",
+               "961578FE-B6B7-44C3-AF35-6BC705CD2B1F"]
     inner = volume(nested, {
+        order, *((7, name) for name in storage),
+        (9, "9B665204-A133-47A2-9396-9E2B370A4E25"),
         (5, "D6A2CB7F-6A18-4E2F-B43B-9920A733700A"),
         (7, "75CA63AD-FBAE-4A06-92A0-F937C671251D"),
         (7, "D7C2F20F-1718-4492-85AF-92AF92FBB243")})
+    require(section(inner.pop(order), 0x19)[4:] == b"".join(UUID(x).bytes_le for x in storage),
+            "APRIORI order")
     for items in inner.values():
         image = section(items, 0x10)[4:]
         pe, = unpack_from("<I", image, 60)

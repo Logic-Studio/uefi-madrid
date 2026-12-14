@@ -22,6 +22,8 @@
   *_CLANGPDB_AARCH64_DLINK_FLAGS = /ALIGN:0x1000
 
 [LibraryClasses]
+  UniXNULib|UniXNUPkg/Library/UniXNULib/UniXNULib.inf
+  UefiApplicationEntryPoint|MdePkg/Library/UefiApplicationEntryPoint/UefiApplicationEntryPoint.inf
   FdtLib|MdePkg/Library/BaseFdtLib/BaseFdtLib.inf
   CompilerIntrinsicsLib|MdePkg/Library/CompilerIntrinsicsLib/CompilerIntrinsicsLib.inf
   ArmLib|MdePkg/Library/ArmLib/ArmBaseLib.inf
@@ -90,6 +92,10 @@
   gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemModel|"Madrid QEMU validation"
 
 [Components]
+  MdeModulePkg/Universal/Disk/UnicodeCollation/EnglishDxe/EnglishDxe.inf
+  MdeModulePkg/Universal/Disk/DiskIoDxe/DiskIoDxe.inf
+  FatPkg/EnhancedFatDxe/Fat.inf
+  UniXNUPkg/Application/UniXNU/UniXNU.inf
   SiliciumPkg/Sec/Sec.inf {
     <LibraryClasses>
       NULL|MdeModulePkg/Library/LzmaCustomDecompressLib/LzmaCustomDecompressLib.inf

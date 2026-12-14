@@ -1,0 +1,42 @@
+"""Deterministic 1 MiB FAT12 superfloppy. No partition table or executable."""
+from pathlib import Path
+import struct
+import tomllib
+
+CONFIG = Path(__file__).resolve().parents[1] / "Resources/Configs/unixnu.toml"
+
+
+def entry(name, cluster, size=0):
+    return struct.pack("<11sB14xHI", name.ljust(11), 0x10 if not size else 0x21, cluster, size)
+
+
+def long_name(alias):
+    checksum = 0
+    for byte in alias:
+        checksum = (((checksum & 1) << 7) + (checksum >> 1) + byte) & 255
+    text = "unixnu.toml\0\uffff".encode("utf-16le")
+    return struct.pack("<B10sBBB12sH4s", 0x41, text[:10], 15, 0, checksum, text[10:22], 0, text[22:])
+
+
+def build():
+    data = CONFIG.read_bytes()
+    cfg = tomllib.loads(data.decode())
+    if len(data) > 512 or [e["action"] for e in cfg["entry"]] != ["tools", "exit"]:
+        raise ValueError("review lab menu")
+    buf = bytearray(1 << 20)
+    struct.pack_into("<3s8sHBHBHHBHHHII", buf, 0, b"\xeb\x3c\x90", b"MADRID  ",
+                     512, 1, 1, 2, 32, 2048, 0xf8, 6, 32, 2, 0, 0)
+    struct.pack_into("<BBBI11s8s", buf, 36, 0x80, 0, 0x29, 0x8975, b"MADRID     ", b"FAT12   ")
+    buf[510:512] = b"\x55\xaa"
+    # FAT12 media and clusters 1..4 reserved / end of chain.
+    for sector in (1, 7):
+        buf[sector*512:sector*512+8] = bytes.fromhex("f8 ff ff ff ff ff ff 0f")
+    alias = b"UNIXNU~1TOM"
+    for sector, content in (
+        (13, entry(b"EFI", 2)),
+        (15, entry(b".", 2) + entry(b"..", 0) + entry(b"UNIXNU", 3)),
+        (16, entry(b".", 3) + entry(b"..", 2) + long_name(alias) + entry(alias, 4, len(data))),
+        (17, data),
+    ):
+        buf[sector*512:sector*512+len(content)] = content
+    return bytes(buf)
