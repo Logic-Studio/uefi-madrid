@@ -51,10 +51,12 @@ EfiMain (EFI_HANDLE Image, EFI_SYSTEM_TABLE *St)
   EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE *Mode = Gop->Mode;
   EFI_GRAPHICS_OUTPUT_MODE_INFORMATION *Info = Mode->Info;
   if (Info->HorizontalResolution != 1208 || Info->VerticalResolution != 2624 ||
-      Info->PixelFormat >= PixelBltOnly || Info->PixelsPerScanLine < 1208 ||
-      !Mode->FrameBufferBase ||
+      (Info->PixelFormat != PixelRedGreenBlueReserved8BitPerColor &&
+       Info->PixelFormat != PixelBlueGreenRedReserved8BitPerColor) || Info->PixelsPerScanLine < 1208 ||
+      (Mode->FrameBufferBase & 3) || Mode->FrameBufferBase < 0xF8C60000ULL ||
+      Mode->FrameBufferBase >= 0xFB760000ULL ||
       Mode->FrameBufferSize < (UINT64)Info->PixelsPerScanLine * 2624 * 4 ||
-      Mode->FrameBufferBase > MAX_UINT64 - Mode->FrameBufferSize) {
+      Mode->FrameBufferSize > 0xFB760000ULL - Mode->FrameBufferBase) {
     return EFI_UNSUPPORTED;
   }
 
@@ -68,13 +70,33 @@ EfiMain (EFI_HANDLE Image, EFI_SYSTEM_TABLE *St)
       Step < sizeof (EFI_MEMORY_DESCRIPTOR) || Step % 8 || Size % Step) {
     return EFI_COMPROMISED_DATA;
   }
+  // Check the inherited mode against the firmware map without touching pixels.
   UINT64 Largest = 0;
+  UINTN Coverage = 0;
+  UINT64 Base = Mode->FrameBufferBase;
+  UINT64 End = Base + Mode->FrameBufferSize;
   for (UINTN Offset = 0; Offset < Size; Offset += Step) {
     EFI_MEMORY_DESCRIPTOR *D = (VOID *)((UINT8 *)Map + Offset);
+    UINT64 Start = D->PhysicalStart;
+    if ((Start & 4095) || !D->NumberOfPages ||
+        (D->NumberOfPages > ((MAX_UINT64 - Start) >> 12))) {
+      return EFI_COMPROMISED_DATA;
+    }
+    UINT64 Limit = Start + (D->NumberOfPages << 12);
+    if (Base < Limit && Start < End) {
+      if (Start > Base || Limit < End || (D->Attribute & EFI_MEMORY_RUNTIME) ||
+          (D->Type != EfiReservedMemoryType && D->Type != EfiMemoryMappedIO)) {
+        return EFI_UNSUPPORTED;
+      }
+      ++Coverage;
+    }
     if (D->Type == EfiConventionalMemory && !(D->Attribute & EFI_MEMORY_RUNTIME) &&
         D->NumberOfPages > Largest) {
       Largest = D->NumberOfPages;
     }
+  }
+  if (Coverage != 1) {
+    return EFI_UNSUPPORTED;
   }
   if (!Largest) {
     return EFI_NOT_FOUND;
@@ -82,7 +104,7 @@ EfiMain (EFI_HANDLE Image, EFI_SYSTEM_TABLE *St)
 
   EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL *Out = St->ConOut;
   static CONST CHAR16 *CONST Names[] = {
-    L"Madrid 1208x2624 stride pixels", L"GOP format", L"GOP base",
+    L"Madrid 0.2.5 LAB 1208x2624 stride pixels", L"GOP format", L"GOP base",
     L"GOP bytes", L"Largest conventional pages"
   };
   UINT64 Values[] = {

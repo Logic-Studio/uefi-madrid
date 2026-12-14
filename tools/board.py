@@ -52,7 +52,7 @@ def map_header(regions, exclusions):
 
 
 def generate(board, soc):
-    checked_repo(board, "42203074cf8c635c983570377d4f472b1817f655")
+    checked_repo(board, "8819a879cafe04186fc8dd342baa2bff69c878ff")
     checked_repo(soc, "5176230be635d8ea5c54af475d7ab642c3f2717e")
     sys.path.insert(0, str(board / "tools"))
     import runtime
@@ -123,6 +123,11 @@ def generate(board, soc):
     validate_banks(banks)
     excluded = banks + spans + runtime.spans(live["reserved"])
     excluded += runtime.spans(report["inferred_only"].values())
+    from stock import exclusions
+    excluded += exclusions(runtime.evidence("memory-map"), live)
+    require(CONFIG["validation"]["device_boot"] is False, "simulation only")
+    require(all(b <= 0x40ff0000 or a >= 0x40ff2000 for a, b in excluded),
+            "loader collision")
     layout = map_header(CONFIG["virt_regions"], excluded)
     (HEADER.parent.parent / "MemoryMapLib/VirtMap.h").write_text(layout, encoding="ascii")
     cpu = live["cpu"]

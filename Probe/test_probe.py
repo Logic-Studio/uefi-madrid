@@ -2,7 +2,10 @@
 from struct import pack, unpack
 from uuid import UUID
 
+import json
+from pathlib import Path
 import pefile
+import unicorn.arm64_const as arm
 from unicorn import Uc, UC_ARCH_ARM64, UC_MODE_ARM, UC_HOOK_CODE
 from unicorn.arm64_const import (UC_ARM64_REG_X0 as X0, UC_ARM64_REG_X1 as X1,
                                 UC_ARM64_REG_X2 as X2, UC_ARM64_REG_X3 as X3,
@@ -13,6 +16,8 @@ pe = pefile.PE("Build/OfflineProbe/MadridProbe.offline.efi")
 assert pe.FILE_HEADER.Machine == 0xAA64 and pe.OPTIONAL_HEADER.Subsystem == 10
 assert not hasattr(pe, "DIRECTORY_ENTRY_IMPORT")
 image = pe.get_memory_mapped_image(ImageBase=0x300000)
+stock = json.loads(Path("Resources/Configs/stock.json").read_text())
+low, high = [int(x, 16) for x in stock["stock_only"]["Display_Reserved"]]
 ERROR = 1 << 63
 
 
@@ -38,10 +43,14 @@ def run(case, expected):
     put(bs + 56, memory)
     put(out + 8, output)
     put(gop + 24, mode)
-    write(mode, pack("<IIQQQQ", 1, 0, info, 36, 0x90000000,
-                     1 if case == "short" else 1216 * 2624 * 4))
+    pitch = 1248 if case == "padded" else 1216
+    fmt = dict(blt=3, mask=2, bgr=1).get(case, 0)
+    length = pitch * 2624 * 4
+    fb = dict(outside=low-4, overrun=high-length+4, misaligned=low+1,
+              edge=high-length).get(case, low+4096)
+    write(mode, pack("<IIQQQQ", 1, 0, info, 36, fb, 1 if case == "short" else length))
     write(info, pack("<9I", 0, 596 if case == "other" else 1208, 2624,
-                     3 if case == "blt" else 0, 0, 0, 0, 0, 1216))
+                     fmt, 0, 0, 0, 0, pitch))
     write(handle, b"\xc0\x03\x5f\xd6" * 3)  # ret
     lines = []
 
@@ -55,13 +64,21 @@ def run(case, expected):
                 status = ERROR | 14
         elif addr == memory:
             assert unpack("<Q", read(reg(X0), 8))[0] == 131072
-            put(reg(X0), 96)
+            put(reg(X0), 96 if case == "absent" else 144)
             put(reg(X2), 1)
             put(reg(X3), 0 if case == "bad" else 48)
             write(reg(X4), pack("<I", 1))
             for i, attr in enumerate((1 << 63, 0)):
                 write(reg(X1) + 48 * i, pack("<I4xQQQQ", 7, 0x10000000 * (i+1),
                                              0, 8192 >> i, attr))
+            descriptor = pack("<I4xQQQQ", 7 if case == "free" else 0, low, 0,
+                              1 if case == "partial" else (high-low)//4096,
+                              1 << 63 if case == "runtime" else 0)
+            write(reg(X1) + 96, descriptor)
+            if case == "duplicate":
+                write(reg(X1), descriptor)
+            if case == "overflow":
+                put(reg(X1) + 24, 1 << 62)
             if case == "full":
                 status = ERROR | 5
         elif addr == output:
@@ -72,19 +89,33 @@ def run(case, expected):
         uc.reg_write(X0, status)
 
     cpu.hook_add(UC_HOOK_CODE, service, begin=handle, end=output)
+    # Protect the synthetic system table, GOP and service vectors against writes.
+    write(done, pack("<I", 0xd2800aa8))  # mov x8, #0x55
+    cpu.mem_protect(st, 0x7000, 5)
+    before = read(st, 0x7000)
     cpu.reg_write(SP, 0x51fff0)
+    # The caller resumes with a sentinel instruction, on success and all errors.
+    saved = {getattr(arm, f"UC_ARM64_REG_X{i}"): 0xabc000 + i for i in range(19, 30)}
+    for register, value in saved.items():
+        cpu.reg_write(register, value)
+    cpu.reg_write(X0, 0x1234)
     cpu.reg_write(LR, done)
     cpu.reg_write(X1, st if case != "null" else 0)
-    cpu.emu_start(base + pe.OPTIONAL_HEADER.AddressOfEntryPoint, done, count=50000)
-    assert reg(PC) == done and reg(X0) == expected, (case, hex(reg(X0)))
+    cpu.emu_start(base + pe.OPTIONAL_HEADER.AddressOfEntryPoint, done + 4, count=50000)
+    assert reg(PC) == done + 4 and reg(arm.UC_ARM64_REG_X8) == 0x55
+    assert all(reg(k) == v for k, v in saved.items())
+    assert reg(X0) == expected, (case, hex(reg(X0)))
+    assert reg(SP) == 0x51fff0 and read(st, 0x7000) == before
     if not expected:
         assert [int(line.split("=")[1], 16) for line in lines] == [
-            1216, 0, 0x90000000, 1216 * 2624 * 4, 4096]
+            pitch, fmt, fb, length, 4096]
     else:
         assert len(lines) == int(case == "console")
     print(case, "OK")
 
 
 for name, code in dict(ok=0, null=3, missing=14, other=3, short=3, blt=3,
-                       bad=33, full=5, console=7).items():
+                       bad=33, full=5, console=7, outside=3, overrun=3, edge=0,
+                       misaligned=3, mask=3, bgr=0, padded=0, absent=3, free=3,
+                       partial=3, runtime=3, duplicate=3, overflow=33).items():
     run(name, ERROR | code if code else 0)

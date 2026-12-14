@@ -1,5 +1,6 @@
 """Run negative controls and verify the entire volatile framebuffer in QEMU."""
 import re
+import struct
 import tempfile
 from pathlib import Path
 import subprocess
@@ -29,7 +30,18 @@ def status_crc(rear):
     return zlib.crc32(pixels)
 
 
-def run(cookie, dtb=True, fixture=True, altered=None):
+def loader(argument):
+    # AArch64 MOVZ X0, #slot, LSL #16 / MOVZ X16, #FD, LSL #16 / BR X16.
+    # QEMU loads these three instructions in synthetic RAM beside its cookie.
+    def mov(register, value):
+        if not 0 <= value < 2**32 or value & 65535:
+            raise ValueError("lab address")
+        return 0xd2a00000 | ((value >> 16) << 5) | register
+
+    return struct.pack("<3I", mov(0, argument), mov(16, base), 0xd61f0200)
+
+
+def run(cookie, dtb=True, fixture=True, altered=None, argument=0x41300000):
     cmd = ["qemu-system-aarch64", "-machine", "virt,gic-version=3", "-cpu", profile["cpu"],
            "-m", f"{profile['ram_mib']}M", "-smp", "1", "-nodefaults", "-display", "none",
            "-nic", "none", "-serial", "stdio", "-monitor", "none", "-no-reboot"]
@@ -40,9 +52,12 @@ def run(cookie, dtb=True, fixture=True, altered=None):
         cmd += ["-device", f"loader,file={ROOT}/Build/madrid.dtb,addr=0x41300000,force-raw=on"]
     if cookie:
         cmd += ["-device", "loader,addr=0x40ff0000,data=0x4d414452,data-len=4"]
-    cmd += ["-device", f"loader,file={fd},addr={base:#x},cpu-num=0,force-raw=on"]
+    shim = ROOT / "Build/virt-entry.bin"
+    shim.write_bytes(loader(argument))
+    cmd += ["-device", f"loader,file={fd},addr={base:#x},force-raw=on",
+            "-device", f"loader,file={shim},addr=0x40ff1000,cpu-num=0,force-raw=on"]
     try:
-        result = subprocess.run(cmd, capture_output=True, timeout=8 if cookie and dtb and fixture and not altered else 2)
+        result = subprocess.run(cmd, capture_output=True, timeout=8 if argument == 0x41300000 and cookie and dtb and fixture and not altered else 2)
     except subprocess.TimeoutExpired as exc:
         return exc.stdout or b""
     raise SystemExit(f"QEMU stopped early {result.returncode}: {result.stderr[:1024]!r}")
@@ -52,6 +67,9 @@ if __name__ == "__main__":
     if run(False):
         raise SystemExit("unexpected output without loader cookie")
     print("No-cookie control: serial silent for 2 seconds")
+    if run(True, argument=0xffff0000) != b"MADRID:SEC\nMADRID:E09 X0\n":
+        raise SystemExit("unexpected loader x0 must stop before pointer access")
+    print("Wrong x0 control: SEC only")
     if run(True, False) != b"MADRID:SEC\nMADRID:E10 FDT\n":
         raise SystemExit("missing DTB must stop before DXE")
     print("Missing FDT control: SEC only")
