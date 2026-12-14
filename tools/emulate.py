@@ -41,7 +41,7 @@ def loader(argument):
     return struct.pack("<3I", mov(0, argument), mov(16, base), 0xd61f0200)
 
 
-def run(cookie, dtb=True, fixture=True, altered=None, argument=0x41300000):
+def command(cookie=True, dtb=True, fixture=True, altered=None, argument=0x41300000):
     cmd = ["qemu-system-aarch64", "-machine", "virt,gic-version=3", "-cpu", profile["cpu"],
            "-m", f"{profile['ram_mib']}M", "-smp", "1", "-nodefaults", "-display", "none",
            "-nic", "none", "-serial", "stdio", "-monitor", "none", "-no-reboot"]
@@ -56,8 +56,16 @@ def run(cookie, dtb=True, fixture=True, altered=None, argument=0x41300000):
     shim.write_bytes(loader(argument))
     cmd += ["-device", f"loader,file={fd},addr={base:#x},force-raw=on",
             "-device", f"loader,file={shim},addr=0x40ff1000,cpu-num=0,force-raw=on"]
+    return cmd
+
+
+def run(cookie, dtb=True, fixture=True, altered=None, argument=0x41300000):
+    cmd = command(cookie, dtb, fixture, altered, argument)
+    if argument == 0x41300000 and cookie and dtb and fixture and not altered:
+        from menu import session
+        return session(cmd)
     try:
-        result = subprocess.run(cmd, input=b"1j\rx12", capture_output=True, timeout=12 if argument == 0x41300000 and cookie and dtb and fixture and not altered else 2)
+        result = subprocess.run(cmd, capture_output=True, timeout=2)
     except subprocess.TimeoutExpired as exc:
         return exc.stdout or b""
     raise SystemExit(f"QEMU stopped early {result.returncode}: {result.stderr[:1024]!r}")

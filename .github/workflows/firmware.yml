@@ -70,3 +70,10 @@ jobs:
         run: python3 board/tools/test_fd.py
       - name: Exercise the volatile firmware
         run: python3 board/tools/emulate.py
+      - name: Save virtual GOP menu frames
+        uses: actions/upload-artifact@v4
+        with:
+          name: madrid-menu
+          path: board/Build/menu/*.png
+          if-no-files-found: error
+          retention-days: 7

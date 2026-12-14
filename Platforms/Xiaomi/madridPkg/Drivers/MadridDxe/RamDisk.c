@@ -1,4 +1,6 @@
 #include <Uefi.h>
+#include <Library/PrintLib.h>
+#include <Library/SerialPortLib.h>
 #include <Protocol/DiskIo.h>
 #include <Protocol/SimpleFileSystem.h>
 #include <Protocol/BlockIo.h>
@@ -47,7 +49,21 @@ CheckRamDisk (EFI_HANDLE *Disk)
          Io->ReadBlocks (Io, Id, 0, 511, Data) == EFI_BAD_BUFFER_SIZE &&
          Io->ReadBlocks (Io, Id, 2047, 1024, Data) == EFI_INVALID_PARAMETER &&
          Io->ReadBlocks (Io, Id, 2048, 512, Data) == EFI_INVALID_PARAMETER &&
-         Io->ReadBlocks (Io, Id, 2047, 512, Data) == EFI_SUCCESS;
+         Io->WriteBlocks (Io, Id, 2047, 512, Data) == EFI_WRITE_PROTECTED &&
+         Io->ReadBlocks (Io, Id, 2047, 512, Data) == EFI_SUCCESS &&
+         IsZeroBuffer (Data, 512);
+}
+
+STATIC BOOLEAN
+Failed (CONST CHAR8 *Step, EFI_STATUS Status)
+{
+  if (EFI_ERROR (Status)) {
+    CHAR8 Message[96];
+    UINTN Count = AsciiSPrint (Message, sizeof (Message), "MADRID:STORAGE %a %r\n", Step, Status);
+    SerialPortWrite ((UINT8 *)Message, Count);
+    return TRUE;
+  }
+  return FALSE;
 }
 
 BOOLEAN CheckVolume (EFI_HANDLE Disk);
@@ -63,21 +79,21 @@ CheckVolume (EFI_HANDLE Disk)
   UINTN Size = sizeof (Bytes);
   EFI_STATUS Status;
 
-  if (EFI_ERROR (gBS->ConnectController (Disk, NULL, NULL, FALSE)) ||
-      EFI_ERROR (gBS->HandleProtocol (Disk, &gEfiDiskIoProtocolGuid, (VOID **)&Io)) ||
-      EFI_ERROR (Io->ReadDisk (Io, 1, 510, 3, Bytes)) ||
+  gBS->ConnectController (Disk, NULL, NULL, FALSE);
+  if (Failed ("disk", gBS->HandleProtocol (Disk, &gEfiDiskIoProtocolGuid, (VOID **)&Io)) ||
+      Failed ("read BPB", Io->ReadDisk (Io, 1, 510, 3, Bytes)) ||
       Bytes[0] != 0x55 || Bytes[1] != 0xaa || Bytes[2] != 0xf8 ||
-      EFI_ERROR (gBS->HandleProtocol (Disk, &gEfiSimpleFileSystemProtocolGuid, (VOID **)&Fs)) ||
-      EFI_ERROR (Fs->OpenVolume (Fs, &Root))) {
+      Failed ("filesystem", gBS->HandleProtocol (Disk, &gEfiSimpleFileSystemProtocolGuid, (VOID **)&Fs)) ||
+      Failed ("root", Fs->OpenVolume (Fs, &Root))) {
     return FALSE;
   }
   Status = Root->Open (Root, &File, L"\\EFI\\UniXNU\\unixnu.toml", EFI_FILE_MODE_READ, 0);
   Root->Close (Root);
-  if (EFI_ERROR (Status)) {
+  if (Failed ("config", Status)) {
     return FALSE;
   }
   Status = File->Read (File, &Size, Bytes);
   File->Close (File);
-  return !EFI_ERROR (Status) && Size >= 11 && Size < sizeof (Bytes) &&
+  return !Failed ("read config", Status) && Size >= 11 && Size < sizeof (Bytes) &&
          CompareMem (Bytes, "version = 1", 11) == 0;
 }

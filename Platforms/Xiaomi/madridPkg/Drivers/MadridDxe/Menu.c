@@ -10,6 +10,7 @@
 #include <Protocol/SerialIo.h>
 #include <Protocol/UniXNUMenuPlugin.h>
 
+STATIC BOOLEAN Waiting;
 STATIC EFI_SIMPLE_TEXT_INPUT_PROTOCOL Input;
 STATIC EFI_SERIAL_IO_PROTOCOL Serial;
 STATIC struct {
@@ -37,6 +38,11 @@ Ready (VOID)
 STATIC VOID EFIAPI
 Notify (EFI_EVENT Event, VOID *Context)
 {
+  if (!Waiting) {
+    STATIC UINT8 Marker[] = "MADRID:KEY\n";
+    SerialPortWrite (Marker, sizeof (Marker) - 1);
+    Waiting = TRUE;
+  }
   if (Ready ()) {
     gBS->SignalEvent (Event);
   }
@@ -54,6 +60,7 @@ ReadKey (EFI_SIMPLE_TEXT_INPUT_PROTOCOL *This, EFI_INPUT_KEY *Key)
   if (!Ready ()) {
     return EFI_NOT_READY;
   }
+  Waiting = FALSE;
   Key->ScanCode = 0;
   Key->UnicodeChar = *(volatile UINT32 *)(UINTN)0x09000000 & 0xff;
   return EFI_SUCCESS;

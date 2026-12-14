@@ -322,6 +322,9 @@ MadridEntry (EFI_HANDLE Image, EFI_SYSTEM_TABLE *Table)
             Log ("MADRID:E06 VOLUME\n");
           } else {
             Log ("MADRID:06 DiskIo FAT12 unixnu.toml OK\n");
+            CHAR8 Marker[64];
+            AsciiSPrint (Marker, sizeof (Marker), "MADRID:FRAME %08x\n", (UINT32)Main->Mode.FrameBufferBase);
+            Log (Marker);
             if (EFI_ERROR (StartMenu (Image, Main->Handle)) || Checksum (Rear) != Rear->Crc) {
               Log ("MADRID:E07 MENU\n");
             } else {
