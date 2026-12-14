@@ -205,6 +205,22 @@
       ]
     }
   },
+  "variant_info": {
+    "5": {
+      "compatible": "qcom,hawi-default-uefi-1.0",
+      "chip_info": [
+        "0xaa0000",
+        "0x10000"
+      ]
+    },
+    "9": {
+      "compatible": "qcom,maili-default-uefi-1.0",
+      "chip_info": [
+        "0xad0000",
+        "0x10000"
+      ]
+    }
+  },
   "stock_only": {
     "NOMAP": [
       "0x80000000",

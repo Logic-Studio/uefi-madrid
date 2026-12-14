@@ -91,6 +91,13 @@ def collect(root, firmware):
                     group = variants.setdefault(str(index), {})
                     require(group.setdefault(label, pair) == pair, "conflicting fragments")
         require(result.setdefault("variants", variants) == variants, "overlays differ")
+        for index in variants:
+            tree = trees[int(index)]
+            chip, revision = struct.unpack(">II", tree["/board-id"]["chip-info"])
+            info = dict(compatible=tree["/"]["compatible"].split(b"\0")[0].decode(),
+                        chip_info=[hex(chip), hex(revision)])
+            require(result.setdefault("variant_info", {}).setdefault(index, info) == info,
+                    "different overlay identity")
         base = trees[0]
         require(base["/soc/pil/pil_images/ABL_CFG"]["FwName"] == b"ABL\0", "ABL")
         regions = {}
@@ -134,6 +141,27 @@ def validate(report, memory, live):
     return ranges
 
 
+def compare_sample(report, live):
+    # Compare only. No claim that the OEM loader used a particular overlay.
+    sample = json.loads((ROOT / "Probe/sample.json").read_text())
+    require(sample["soc_id"] == live["identity"]["soc_id"] == 707 and
+            sample["build"] == live["identity"]["build"], "sample identity")
+    family = int(sample["chip_family"], 16)
+    matches = [key for key, info in report["variant_info"].items()
+               if int(info["chip_info"][0], 16) >> 16 == family]
+    require(matches == ["5"] and family == 0xaa, "family comparison")
+    banks = [(int(a, 16), int(b, 16)) for a, b in live["system_ram"]]
+    for name in ("HLOS1", "DXE_Heap", "DXE_Heap2"):
+        start, end = [int(v, 16) for v in report["variants"]["5"][name]]
+        require(any(a <= start < end <= b for a, b in banks), "bank coverage")
+    a, b = [int(x, 16) for x in report["stock_only"]["UEFI_Log"]]
+    lo, hi = [int(x, 16) for x in sample["log_no_map"]]
+    require(lo == a and hi - lo == 65536 and b - a == 262144, "log sizes")
+    require(all(live["displays"]["DSI-1"][k] == v for k, v in sample["primary"].items()),
+            "primary mismatch")
+    print("Family 0xaa consistent with overlay 5. Selection unknown. Both layouts excluded.")
+
+
 def exclusions(memory, live):
     report = json.loads(SUMMARY.read_text())
     blocked = set(validate(report, memory, live).values())
@@ -165,4 +193,5 @@ if __name__ == "__main__":
             sys.exit()
         require(summary == actual, "stock summary mismatch")
     validate(summary, evidence("memory-map"), evidence("runtime"))
+    compare_sample(summary, evidence("runtime"))
     print("29 stock regions checked. No allocation or device boot authorized.")

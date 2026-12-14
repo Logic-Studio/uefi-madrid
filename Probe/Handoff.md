@@ -46,3 +46,11 @@ python3 tools/test_map.py -v
 ```
 
 若本地已有解包的两版 OTA，将包含 31 和 36 子目录的根目录作为 stock.py 的第二个参数，即可重新解析并比对摘要。CI 仅运行摘要检查、[EFI 模拟](README.md)和 QEMU 固件回归。
+
+## 2026-12-14 Madrid 真机只读实验
+
+[白名单采样](sample.json)来自已正常启动的 OS4.0.36.0。读取 /sys/devices/soc0 下的 chip_family、soc_id、platform_version，分别为 0xaa、707、65536。两版镜像中有内存布局的两棵叠加树分别是 5（Hawi，chip-info 首单元 0x00aa0000）和 9（Maili，0x00ad0000）。首单元高 16 位与样机家族值相同的候选是 5。其 HLOS1、DXE_Heap 和 DXE_Heap2 各自被实测 System RAM 完整覆盖。没有读取到原厂选择记录，仍排除两个布局。Android DTB 索引不能代替 UEFI 选择。
+
+主屏 DSI-1 先后观察到 DPMS Off 和 On。亮屏前后连接状态均为 enabled。亮屏期间，SurfaceFlinger 的主屏 LegacyFramebufferSurface 为 1208 × 2624、AB24、行距 1216 像素、三缓冲，20 段 System RAM 和显示 IOMMU 描述与固定的运行时证据相符。没有获取开机扫描地址。未采集屏幕内容。
+
+运行时 FDT 的 uefi_log_region@81ce4000 为 64 KiB 且带 no-map，而原厂 UEFI_Log 从同址开始、长度 256 KiB。仅比较两份描述，没有访问该物理内存或读取日志内容。/sys/firmware 未提供 EFI 表，/chosen 中未见 EFI 交接参数。实验只在 Android 下进行，未加载 EFI 或改变启动状态。
