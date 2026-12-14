@@ -1,2 +1,3 @@
 # uefi-madrid
-Mu-Silicium platform for Xiaomi 18 Pro Max (madrid, SM8975). Offline firmware validation.
+
+Experimental Mu-Silicium port for Xiaomi 18 Pro Max (SM8975, madrid). Only the QEMU virt harness is supported. Do not boot or flash this on a phone.

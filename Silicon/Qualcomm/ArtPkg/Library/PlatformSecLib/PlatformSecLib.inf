@@ -1,0 +1,18 @@
+[Defines]
+  INF_VERSION = 0x00010005
+  BASE_NAME = MadridPlatformSecLib
+  FILE_GUID = 549BEEAF-D820-425F-A17B-99737B33A2C0
+  MODULE_TYPE = BASE
+  LIBRARY_CLASS = PlatformSecLib
+
+[Sources]
+  Gate.S
+  PlatformSec.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  ArmPkg/ArmPkg.dec
+  SiliciumPkg/SiliciumPkg.dec
+
+[LibraryClasses]
+  SerialPortLib

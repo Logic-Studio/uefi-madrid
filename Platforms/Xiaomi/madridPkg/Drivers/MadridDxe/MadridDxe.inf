@@ -1,0 +1,28 @@
+[Defines]
+  INF_VERSION = 0x00010005
+  BASE_NAME = MadridDxe
+  FILE_GUID = D7C2F20F-1718-4492-85AF-92AF92FBB243
+  MODULE_TYPE = DXE_DRIVER
+  ENTRY_POINT = MadridEntry
+
+[Sources]
+  Madrid.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  SerialPortLib
+  BaseLib
+  BaseMemoryLib
+  MemoryAllocationLib
+  FrameBufferBltLib
+
+[Protocols]
+  gEfiGraphicsOutputProtocolGuid
+
+[Depex]
+  TRUE

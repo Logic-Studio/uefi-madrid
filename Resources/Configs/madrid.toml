@@ -1,0 +1,10 @@
+# Simulation only. This profile has no Android boot image or BootShim stanza.
+[uefi_fd]
+base = 0x41000000
+size = 0x200000
+
+[validation]
+machine = "virt"
+cpu = "cortex-a72"
+ram_mib = 256
+device_boot = false

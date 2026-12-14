@@ -1,0 +1,14 @@
+[Defines]
+  INF_VERSION = 0x00010005
+  BASE_NAME = MadridSerialPortLib
+  FILE_GUID = F459ACD5-0253-48AE-A1C3-F22F7605282A
+  MODULE_TYPE = BASE
+  LIBRARY_CLASS = SerialPortLib
+
+[Sources]
+  Serial.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  ArmPkg/ArmPkg.dec
+  SiliciumPkg/SiliciumPkg.dec
