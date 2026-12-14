@@ -10,9 +10,16 @@
 #include <Library/UefiBootServicesTableLib.h>
 #include <ArtBoard.h>
 
-STATIC EFI_GRAPHICS_OUTPUT_MODE_INFORMATION mInfo;
-STATIC EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE    mMode;
-STATIC FRAME_BUFFER_CONFIGURE               *mBlt;
+typedef struct {
+  EFI_GRAPHICS_OUTPUT_PROTOCOL          Gop;
+  EFI_GRAPHICS_OUTPUT_MODE_INFORMATION Info;
+  EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE    Mode;
+  FRAME_BUFFER_CONFIGURE               *BltConfig;
+  EFI_HANDLE                           Handle;
+  UINT32                               Crc;
+} DISPLAY;
+
+STATIC DISPLAY mDisplays[2];
 
 STATIC VOID
 Log (CHAR8 *Text)
@@ -27,8 +34,8 @@ Query (EFI_GRAPHICS_OUTPUT_PROTOCOL *This, UINT32 Number, UINTN *Size,
   if ((This == NULL) || (Size == NULL) || (Info == NULL) || (Number != 0)) {
     return EFI_INVALID_PARAMETER;
   }
-  *Size = sizeof (mInfo);
-  *Info = AllocateCopyPool (*Size, &mInfo);
+  *Size = sizeof (*This->Mode->Info);
+  *Info = AllocateCopyPool (*Size, This->Mode->Info);
   return (*Info == NULL) ? EFI_OUT_OF_RESOURCES : EFI_SUCCESS;
 }
 
@@ -38,7 +45,7 @@ Set (EFI_GRAPHICS_OUTPUT_PROTOCOL *This, UINT32 Number)
   if ((This == NULL) || (Number != 0)) {
     return EFI_UNSUPPORTED;
   }
-  ZeroMem ((VOID *)(UINTN)mMode.FrameBufferBase, mMode.FrameBufferSize);
+  ZeroMem ((VOID *)(UINTN)This->Mode->FrameBufferBase, This->Mode->FrameBufferSize);
   return EFI_SUCCESS;
 }
 
@@ -50,56 +57,61 @@ Blt (EFI_GRAPHICS_OUTPUT_PROTOCOL *This, EFI_GRAPHICS_OUTPUT_BLT_PIXEL *Pixels,
   if ((This == NULL) || ((Pixels == NULL) && (Op != EfiBltVideoToVideo))) {
     return EFI_INVALID_PARAMETER;
   }
-  return FrameBufferBlt (mBlt, Pixels, Op, Sx, Sy, Dx, Dy, Width, Height, Delta);
+  return FrameBufferBlt (((DISPLAY *)This)->BltConfig, Pixels, Op, Sx, Sy, Dx, Dy, Width, Height, Delta);
 }
 
-STATIC EFI_GRAPHICS_OUTPUT_PROTOCOL mGop = { Query, Set, Blt, &mMode };
-
 STATIC EFI_STATUS
-InstallRamGop (CONST ART_BOARD_INFO *Board)
+InstallRamGop (DISPLAY *D, UINT32 Width, UINT32 Height, UINT32 Stride)
 {
-  EFI_HANDLE    Handle = NULL;
-  VOID          *Buffer;
-  UINTN         Size = 0;
+  VOID *Buffer;
+  UINTN Size = 0;
   RETURN_STATUS Status;
 
-  // Only a volatile allocation. Neither panel is programmed.
-  mInfo.HorizontalResolution = Board->Width;
-  mInfo.VerticalResolution   = Board->Height;
-  mInfo.PixelsPerScanLine    = Board->Width;
-  mInfo.PixelFormat          = PixelBlueGreenRedReserved8BitPerColor;
-  mMode.MaxMode              = 1;
-  mMode.Info                 = &mInfo;
-  mMode.SizeOfInfo           = sizeof (mInfo);
-  mMode.FrameBufferSize      = Board->Width * Board->Height * sizeof (EFI_GRAPHICS_OUTPUT_BLT_PIXEL);
-  Buffer = AllocatePages (EFI_SIZE_TO_PAGES (mMode.FrameBufferSize));
+  D->Info.HorizontalResolution = Width;
+  D->Info.VerticalResolution   = Height;
+  D->Info.PixelsPerScanLine    = Stride;
+  D->Info.PixelFormat          = PixelRedGreenBlueReserved8BitPerColor;
+  D->Mode.MaxMode = 1;
+  D->Mode.Info = &D->Info;
+  D->Mode.SizeOfInfo = sizeof (D->Info);
+  D->Mode.FrameBufferSize = Stride * Height * 4;
+  D->Gop = (EFI_GRAPHICS_OUTPUT_PROTOCOL){ Query, Set, Blt, &D->Mode };
+  Buffer = AllocatePages (EFI_SIZE_TO_PAGES (D->Mode.FrameBufferSize));
   if (Buffer == NULL) {
     return EFI_OUT_OF_RESOURCES;
   }
-  mMode.FrameBufferBase = (UINTN)Buffer;
-  Status = FrameBufferBltConfigure (Buffer, &mInfo, NULL, &Size);
+  D->Mode.FrameBufferBase = (UINTN)Buffer;
+  Status = FrameBufferBltConfigure (Buffer, &D->Info, NULL, &Size);
   if (Status != RETURN_BUFFER_TOO_SMALL) {
     return EFI_DEVICE_ERROR;
   }
-  mBlt = AllocatePool (Size);
-  if (mBlt == NULL) {
+  D->BltConfig = AllocatePool (Size);
+  if (D->BltConfig == NULL) {
     return EFI_OUT_OF_RESOURCES;
   }
-  Status = FrameBufferBltConfigure (Buffer, &mInfo, mBlt, &Size);
+  Status = FrameBufferBltConfigure (Buffer, &D->Info, D->BltConfig, &Size);
   if (RETURN_ERROR (Status)) {
     return Status;
   }
-  return gBS->InstallMultipleProtocolInterfaces (&Handle, &gEfiGraphicsOutputProtocolGuid,
-                                                &mGop, NULL);
+  return gBS->InstallMultipleProtocolInterfaces (&D->Handle, &gEfiGraphicsOutputProtocolGuid,
+                                                &D->Gop, NULL);
 }
 
-STATIC BOOLEAN
-TestGop (VOID)
+STATIC UINT32
+Checksum (DISPLAY *D)
 {
-  EFI_GRAPHICS_OUTPUT_PROTOCOL         *Gop;
+  return CalculateCrc32 ((VOID *)(UINTN)D->Mode.FrameBufferBase, D->Mode.FrameBufferSize);
+}
+
+// Render a logical rectangle clockwise on the rear panel. GOP coordinates
+// themselves remain native, so consumers can still address the physical rows.
+STATIC BOOLEAN
+TestGop (DISPLAY *D, BOOLEAN Rotate)
+{
+  EFI_GRAPHICS_OUTPUT_PROTOCOL *Gop;
   EFI_GRAPHICS_OUTPUT_MODE_INFORMATION *Info;
-  EFI_GRAPHICS_OUTPUT_BLT_PIXEL        Sample;
-  EFI_GRAPHICS_OUTPUT_BLT_PIXEL        Bars[] = {
+  EFI_GRAPHICS_OUTPUT_BLT_PIXEL Sample;
+  EFI_GRAPHICS_OUTPUT_BLT_PIXEL Bars[] = {
     { 0, 0, 255, 0 }, { 0, 255, 0, 0 }, { 255, 0, 0, 0 }, { 255, 255, 255, 0 }
   };
   UINTN Size;
@@ -107,26 +119,38 @@ TestGop (VOID)
   UINTN Height;
   CHAR8 Line[96];
 
-  if (EFI_ERROR (gBS->LocateProtocol (&gEfiGraphicsOutputProtocolGuid, NULL, (VOID **)&Gop)) ||
-      (Gop != &mGop) || EFI_ERROR (Gop->SetMode (Gop, 0)) ||
+  if (EFI_ERROR (gBS->HandleProtocol (D->Handle, &gEfiGraphicsOutputProtocolGuid, (VOID **)&Gop)) ||
+      (Gop != &D->Gop) || EFI_ERROR (Gop->SetMode (Gop, 0)) ||
       EFI_ERROR (Gop->QueryMode (Gop, 0, &Size, &Info))) {
     return FALSE;
   }
-  Width  = Info->HorizontalResolution;
-  Height = Info->VerticalResolution;
+  Width = Rotate ? Info->VerticalResolution : Info->HorizontalResolution;
+  Height = Rotate ? Info->HorizontalResolution : Info->VerticalResolution;
   FreePool (Info);
+  SetMem ((VOID *)(UINTN)D->Mode.FrameBufferBase, D->Mode.FrameBufferSize, 0xA5);
   for (UINTN Idx = 0; Idx < ARRAY_SIZE (Bars); ++Idx) {
-    UINTN X = Idx * (Width / ARRAY_SIZE (Bars));
     UINTN W = Width / ARRAY_SIZE (Bars);
-    if (EFI_ERROR (Gop->Blt (Gop, &Bars[Idx], EfiBltVideoFill, 0, 0, X, 0, W, Height, 0)) ||
-        EFI_ERROR (Gop->Blt (Gop, &Sample, EfiBltVideoToBltBuffer, X + W - 1, Height - 1,
+    UINTN X = W * Idx;
+    UINTN Y = 0;
+    UINTN H = Height;
+    if (Rotate) {
+      UINTN OldX = X;
+      X = Height - Y - H;
+      Y = OldX;
+      H = W;
+      W = Height;
+    }
+    if (EFI_ERROR (Gop->Blt (Gop, &Bars[Idx], EfiBltVideoFill, 0, 0, X, Y, W, H, 0)) ||
+        EFI_ERROR (Gop->Blt (Gop, &Sample, EfiBltVideoToBltBuffer, X + W - 1, Y + H - 1,
                              0, 0, 1, 1, 0)) ||
-        (CompareMem (&Sample, &Bars[Idx], sizeof (Sample)) != 0)) {
+        (CompareMem (&Sample, &Bars[Idx], 3) != 0)) {
       return FALSE;
     }
   }
-  AsciiSPrint (Line, sizeof (Line), "MADRID:GOP %ux%u CRC32=%08x\n", (UINT32)Width, (UINT32)Height,
-               CalculateCrc32 ((VOID *)(UINTN)mMode.FrameBufferBase, mMode.FrameBufferSize));
+  D->Crc = Checksum (D);
+  AsciiSPrint (Line, sizeof (Line), "MADRID:GOP %ux%u stride=%u CRC32=%08x\n",
+               D->Info.HorizontalResolution, D->Info.VerticalResolution,
+               D->Info.PixelsPerScanLine, D->Crc);
   Log (Line);
   return TRUE;
 }
@@ -151,11 +175,13 @@ GetBoard (VOID)
       (Board->GicD != 0x17000000) || (Board->GicR != 0x17080000) ||
       (Board->Width != 1208) || (Board->Height != 2624) ||
       (Board->RearWidth != 596) || (Board->RearHeight != 976) ||
-      (Board->Unresolved != 13)) {
+      (Board->SocId != 707) || (Board->GpuId != 0x44051401) ||
+      (Board->Stride != 1216) || (Board->RearStride != 640) || (Board->Unresolved != 13)) {
     return NULL;
   }
   for (UINTN Idx = 0; Idx < ARRAY_SIZE (Board->Mpidr); ++Idx) {
-    if (Board->Mpidr[Idx] != (Idx << 8)) {
+    UINT32 Expected = Idx < 3 ? 0x512f0031 : (Idx < 6 ? 0x511f0031 : 0x510f0031);
+    if ((Board->Mpidr[Idx] != (Idx << 8)) || (Board->Midr[Idx] != Expected)) {
       return NULL;
     }
   }
@@ -163,6 +189,13 @@ GetBoard (VOID)
     CONST ART_EXCLUSION *Span = &Board->Fixed[Idx];
     if ((Span->Start >= Span->EndExclusive) ||
         ((Idx > 0) && (Span->Start < Board->Fixed[Idx - 1].EndExclusive))) {
+      return NULL;
+    }
+  }
+  for (UINTN Idx = 0; Idx < ARRAY_SIZE (Board->AndroidRam); ++Idx) {
+    CONST ART_EXCLUSION *Bank = &Board->AndroidRam[Idx];
+    if ((Bank->Start >= Bank->EndExclusive) || ((Bank->Start | Bank->EndExclusive) & 4095) ||
+        ((Idx > 0) && (Bank->Start < Board->AndroidRam[Idx - 1].EndExclusive))) {
       return NULL;
     }
   }
@@ -180,10 +213,15 @@ MadridEntry (EFI_HANDLE Image, EFI_SYSTEM_TABLE *Table)
     Log ("MADRID:BAD HOB\n");
   } else {
     Log ("MADRID:SM8975 HOB OK\n");
-    if (EFI_ERROR (InstallRamGop (Board)) || !TestGop ()) {
+    DISPLAY *Main = &mDisplays[0];
+    DISPLAY *Rear = &mDisplays[1];
+    if (EFI_ERROR (InstallRamGop (Main, Board->Width, Board->Height, Board->Stride)) ||
+        EFI_ERROR (InstallRamGop (Rear, Board->RearWidth, Board->RearHeight, Board->RearStride)) ||
+        (Main->Handle == Rear->Handle) || !TestGop (Main, FALSE) || !TestGop (Rear, TRUE) ||
+        (Checksum (Main) != Main->Crc)) {
       Log ("MADRID:BAD GOP\n");
     } else {
-      Log ("MADRID:HALT\n");
+      Log ("MADRID:ISOLATED\nMADRID:HALT\n");
     }
   }
   CpuDeadLoop ();
