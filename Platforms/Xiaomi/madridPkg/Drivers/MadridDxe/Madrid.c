@@ -203,6 +203,47 @@ GetBoard (VOID)
   return Board;
 }
 
+// Three by five glyphs for 8975 and stage 04, in logical display coordinates.
+STATIC BOOLEAN
+DrawStatus (DISPLAY *D, BOOLEAN Rear)
+{
+  STATIC CONST UINT8 Glyphs[][5] = {
+    {7,5,7,5,7}, {7,5,7,1,7}, {7,1,1,1,1}, {7,4,7,1,7},
+    {0,0,0,0,0}, {7,5,5,5,7}, {5,5,7,1,1}
+  };
+  EFI_GRAPHICS_OUTPUT_BLT_PIXEL White = {255, 255, 255, 0};
+  EFI_GRAPHICS_OUTPUT_PROTOCOL *G = &D->Gop;
+  UINTN First = Rear ? 5 : 0;
+  UINTN Scale = Rear ? 32 : 24;
+  UINTN Width = Rear ? D->Info.VerticalResolution : D->Info.HorizontalResolution;
+  UINTN Height = Rear ? D->Info.HorizontalResolution : D->Info.VerticalResolution;
+  UINTN Left = (Width - ((ARRAY_SIZE (Glyphs) - First) * 4 - 1) * Scale) / 2;
+  UINTN Top = (Height - 5 * Scale) / 2;
+  CHAR8 Line[80];
+
+  if (EFI_ERROR (G->SetMode (G, 0))) {
+    return FALSE;
+  }
+  for (UINTN I = First; I < ARRAY_SIZE (Glyphs); ++I) {
+    for (UINTN Row = 0; Row < 5; ++Row) {
+      for (UINTN Col = 0; Col < 3; ++Col) {
+        if ((Glyphs[I][Row] & (4 >> Col)) != 0) {
+          UINTN X = Left + (4 * (I - First) + Col) * Scale;
+          UINTN Y = Top + Row * Scale;
+          if (EFI_ERROR (G->Blt (G, &White, EfiBltVideoFill, 0, 0,
+                                 Rear ? Height - Y - Scale : X, Rear ? X : Y, Scale, Scale, 0))) {
+            return FALSE;
+          }
+        }
+      }
+    }
+  }
+  D->Crc = Checksum (D);
+  AsciiSPrint (Line, sizeof (Line), "MADRID:04 STATUS%u CRC32=%08x\n", (UINT32)Rear, D->Crc);
+  Log (Line);
+  return TRUE;
+}
+
 UINT32 VirtProbe (VOID);
 UINT32 VirtBreakTest (VOID);
 
@@ -268,7 +309,12 @@ MadridEntry (EFI_HANDLE Image, EFI_SYSTEM_TABLE *Table)
         (Checksum (Main) != Main->Crc)) {
       Log ("MADRID:BAD GOP\n");
     } else {
-      Log ("MADRID:ISOLATED\nMADRID:HALT\n");
+      Log ("MADRID:ISOLATED\n");
+      if (DrawStatus (Main, FALSE) && DrawStatus (Rear, TRUE) && Checksum (Main) == Main->Crc) {
+        Log ("MADRID:HALT\n");
+      } else {
+        Log ("MADRID:E04 STATUS\n");
+      }
     }
   }
   CpuDeadLoop ();
