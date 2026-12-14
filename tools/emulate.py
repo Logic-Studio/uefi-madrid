@@ -1,4 +1,5 @@
 """Run negative controls and verify the entire volatile framebuffer in QEMU."""
+import re
 import subprocess
 import zlib
 
@@ -43,5 +44,11 @@ if __name__ == "__main__":
     output = run(True)
     print(output[:4096].decode("ascii", errors="replace"))
     # PrintLib.AsciiSPrint expands LF into CRLF, direct SerialPortWrite does not.
+    output = output.replace(b"\r\n", b"\n")
+    probe = re.search(rb"MADRID:01 SEC-DXE LOG OK\nMADRID:02 GIC=3/3 PSCI=([0-9A-F]{8})\n"
+                      rb"MADRID:03 BRK ESR=F2000020\n", output)
+    if not probe or not 2 <= int(probe[1], 16) < 0x20000:
+        raise SystemExit("virt platform diagnostics failed")
+    expected = expected.replace(b"MADRID:SM8975 HOB OK\n", b"MADRID:SM8975 HOB OK\n" + probe[0])
     if output.replace(b"\r\n", b"\n") != expected:
         raise SystemExit(f"expected {expected!r}, received {output[:1024]!r}")

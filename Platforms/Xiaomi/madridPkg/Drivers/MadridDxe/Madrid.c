@@ -9,6 +9,7 @@
 #include <Library/SerialPortLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <ArtBoard.h>
+#include <EarlyLog.h>
 
 typedef struct {
   EFI_GRAPHICS_OUTPUT_PROTOCOL          Gop;
@@ -202,6 +203,47 @@ GetBoard (VOID)
   return Board;
 }
 
+UINT32 VirtProbe (VOID);
+UINT32 VirtBreakTest (VOID);
+
+STATIC BOOLEAN
+CheckPlatform (VOID)
+{
+  STATIC CONST CHAR8 Start[] = "MADRID:SEC\nMADRID:DXE\nMADRID:SM8975 HOB OK\n";
+  MADRID_LOG Scratch = { 0 };
+  CHAR8 Line[96];
+  UINT32 Version;
+  UINT32 Syndrome;
+  UINT32 Dist;
+  UINT32 Redist;
+
+  if (EARLY_LOG->Cursor != sizeof (Start) - 1 ||
+      CompareMem ((VOID *)EARLY_LOG->Bytes, Start, sizeof (Start) - 1) != 0) {
+    Log ("MADRID:E01 LOG\n");
+    return FALSE;
+  }
+  for (UINTN I = 0; I < 1031; ++I) {
+    AppendByte (&Scratch, (UINT8)(I / 1024));
+  }
+  if ((Scratch.Cursor != 1031) || (Scratch.Bytes[6] != 1) || (Scratch.Bytes[7] != 0)) {
+    return FALSE;
+  }
+  Log ("MADRID:01 SEC-DXE LOG OK\n");
+
+  Dist = (*(volatile UINT32 *)(UINTN)0x0800FFE8 >> 4) & 15;
+  Redist = (*(volatile UINT32 *)(UINTN)0x080AFFE8 >> 4) & 15;
+  Version = VirtProbe ();
+  AsciiSPrint (Line, sizeof (Line), "MADRID:02 GIC=%u/%u PSCI=%08x\n", Dist, Redist, Version);
+  Log (Line);
+  if (Dist != 3 || Redist != 3 || Version < 2 || Version >= 0x20000) {
+    return FALSE;
+  }
+  Syndrome = VirtBreakTest ();
+  AsciiSPrint (Line, sizeof (Line), "MADRID:03 BRK ESR=%08x\n", Syndrome);
+  Log (Line);
+  return Syndrome == 0xF2000020;
+}
+
 EFI_STATUS EFIAPI
 MadridEntry (EFI_HANDLE Image, EFI_SYSTEM_TABLE *Table)
 {
@@ -213,6 +255,11 @@ MadridEntry (EFI_HANDLE Image, EFI_SYSTEM_TABLE *Table)
     Log ("MADRID:BAD HOB\n");
   } else {
     Log ("MADRID:SM8975 HOB OK\n");
+    if (!CheckPlatform ()) {
+      Log ("MADRID:E02 PLATFORM\n");
+      CpuDeadLoop ();
+      return EFI_DEVICE_ERROR;
+    }
     DISPLAY *Main = &mDisplays[0];
     DISPLAY *Rear = &mDisplays[1];
     if (EFI_ERROR (InstallRamGop (Main, Board->Width, Board->Height, Board->Stride)) ||
