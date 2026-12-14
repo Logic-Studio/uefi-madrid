@@ -22,10 +22,21 @@ def checked_repo(path, revision):
     subprocess.run(["git", "-C", path, "diff", "--quiet", "HEAD", "--", "dts", "tools", "evidence"], check=True)
 
 
+def validate_banks(banks):
+    require(len(banks) == 20, "System RAM count")
+    previous = 0
+    for start, end in banks:
+        require(previous <= start < end <= 2**64 and not (start | end) & 4095,
+                "unordered, overlapping or unaligned RAM")
+        require(end <= 0x40000000 or start >= 0x50000000, "virt RAM collision")
+        previous = end
+
+
 def generate(board, soc):
-    checked_repo(board, "6912eabdc59ddbc99ac22d772e14e31859518d6c")
+    checked_repo(board, "42203074cf8c635c983570377d4f472b1817f655")
     checked_repo(soc, "5176230be635d8ea5c54af475d7ab642c3f2717e")
     sys.path.insert(0, str(board / "tools"))
+    import runtime
     from inventory import cells, memory, nodes, strings
 
     require(CONFIG["validation"] == dict(machine="virt", cpu="cortex-a72", ram_mib=256,
@@ -75,6 +86,17 @@ def generate(board, soc):
     spans = sorted((int(v["start"], 16), int(v["end_exclusive"], 16))
                    for v in mem["fixed"].values())
     require((len(spans), len(mem["dynamic"]), len(mem["other"])) == (64, 12, 1), "reservation count")
+    live = runtime.evidence("runtime")
+    report = runtime.verify(live)
+    require(len(report["inferred_only"]) == 12 and live["usable_ram"] is None, "allocation policy")
+    banks = runtime.spans(live["system_ram"])
+    validate_banks(banks)
+    cpu = live["cpu"]
+    require(cpu["midr"] == ["0x512f0031"] * 3 + ["0x511f0031"] * 3 + ["0x510f0031"] * 2
+            and cpu["timer_dt_hz"] == timer, "Art v2 CPU")
+    panels = live["displays"]
+    strides = [panels[k]["stride_pixels"] for k in ("DSI-1", "DSI-2")]
+    require(strides == [1216, 640], "unexpected AB24 pitch")
     rows = ["// Generated from UniXNU-madrid. Ranges are exclusions, never RAM grants.",
             f"#define MADRID_FDT_SIZE {len(blob)}",
             f"#define MADRID_FDT_CRC {zlib.crc32(blob):#x}U",
@@ -84,6 +106,11 @@ def generate(board, soc):
             f"  {dims[0][0]}, {dims[0][1]}, {dims[1][0]}, {dims[1][1]},",
             f"  {len(mem['dynamic']) + len(mem['other'])},", "  {"]
     rows += [f"    {{ {start:#x}ULL, {end:#x}ULL }}," for start, end in spans]
+    rows += ["  },", "  {"]
+    rows += [f"    {{ {start:#x}ULL, {end:#x}ULL }}," for start, end in banks]
+    rows += ["  },", f"  {live['identity']['soc_id']}, {live['identity']['chipid']},",
+             f"  {strides[0]}, {strides[1]},", "  {"]
+    rows += ["    " + ", ".join(cpu["midr"])]
     HEADER.write_text("\n".join(rows + ["  }", "};", ""]), encoding="ascii")
     print("SM8975 / Madrid: CPU0 only, GICv3, 19.2 MHz, 64 fixed + 13 unresolved reservations")
 

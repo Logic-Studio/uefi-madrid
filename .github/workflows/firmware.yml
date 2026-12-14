@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: Logic-Studio/UniXNU-madrid
-          ref: 6912eabdc59ddbc99ac22d772e14e31859518d6c
+          ref: 42203074cf8c635c983570377d4f472b1817f655
           path: madrid
           persist-credentials: false
       - uses: actions/checkout@v6
