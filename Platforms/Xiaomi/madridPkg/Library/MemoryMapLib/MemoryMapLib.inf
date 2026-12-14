@@ -1,0 +1,14 @@
+[Defines]
+  INF_VERSION = 0x00010005
+  BASE_NAME = MadridMemoryMapLib
+  FILE_GUID = 64CC16E3-064D-4A88-A9FA-61491B042F28
+  MODULE_TYPE = BASE
+  LIBRARY_CLASS = MemoryMapLib
+
+[Sources]
+  MemoryMap.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  ArmPkg/ArmPkg.dec
+  SiliciumPkg/SiliciumPkg.dec

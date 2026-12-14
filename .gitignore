@@ -1,0 +1,11 @@
+Build/
+Conf/
+*.fd
+*.efi
+*.img
+*.dtb
+*.Fv
+__pycache__/
+*.log
+*.pyc
+MadridData.h
