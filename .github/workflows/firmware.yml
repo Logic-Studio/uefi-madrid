@@ -40,6 +40,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install --no-install-recommends -y clang-18 llvm-18 lld-18 uuid-dev nasm acpica-tools qemu-system-arm device-tree-compiler
           python3 -m pip install --user --break-system-packages antlr4-python3-runtime==4.13.2 regex pefile
+      - name: Check memory boundaries
+        run: python3 board/tools/test_map.py -v
       - name: Build SEC, DXE core and Madrid DXE
         run: bash board/tools/build.sh mu madrid soc
       - name: Reject malformed firmware
