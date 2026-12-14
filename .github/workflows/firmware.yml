@@ -40,6 +40,12 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install --no-install-recommends -y clang-18 llvm-18 lld-18 uuid-dev nasm acpica-tools qemu-system-arm device-tree-compiler
           python3 -m pip install --user --break-system-packages antlr4-python3-runtime==4.13.2 regex pefile
+      - name: Execute standalone ARM64 probe with synthetic services
+        working-directory: board
+        run: |
+          python3 -m pip install --user --break-system-packages unicorn==2.1.4 pefile==2024.8.26
+          python3 Probe/build.py ../mu/Mu_Basecore clang-18 ld.lld-18
+          python3 Probe/test_probe.py
       - name: Build SEC, DXE core and Madrid DXE
         run: bash board/tools/build.sh mu madrid soc
       - name: Reject malformed firmware
