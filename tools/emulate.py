@@ -1,4 +1,4 @@
-"""Run a negative control and verify the entire volatile framebuffer in QEMU."""
+"""Run negative controls and verify the entire volatile framebuffer in QEMU."""
 import subprocess
 import zlib
 
@@ -39,5 +39,6 @@ if __name__ == "__main__":
                 f"MADRID:GOP 1208x2624 CRC32={crc:08X}\nMADRID:HALT\n").encode()
     output = run(True)
     print(output[:4096].decode("ascii", errors="replace"))
-    if output.upper() != expected.upper():
-        raise SystemExit(f"unexpected transcript, expected {expected!r}")
+    # PrintLib.AsciiSPrint expands LF into CRLF, direct SerialPortWrite does not.
+    if output.replace(b"\r\n", b"\n") != expected:
+        raise SystemExit(f"expected {expected!r}, received {output[:1024]!r}")

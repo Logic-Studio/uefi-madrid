@@ -42,5 +42,7 @@ jobs:
           python3 -m pip install --user --break-system-packages antlr4-python3-runtime==4.13.2 regex pefile
       - name: Build SEC, DXE core and Madrid DXE
         run: bash board/tools/build.sh mu madrid soc
+      - name: Reject malformed firmware
+        run: python3 board/tools/test_fd.py
       - name: Exercise the volatile firmware
         run: python3 board/tools/emulate.py
