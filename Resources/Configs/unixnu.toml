@@ -19,3 +19,11 @@ id = "exit"
 title = "Return to firmware"
 type = "action"
 action = "exit"
+
+[[entry]]
+id = "darwin"
+title = "DarwinBoot lab"
+type = "xnu"
+path = "KERNEL"
+initrd = "INITRD"
+args = "madrid-lab outside-bs=0 payload-disk-outside=0 outside-splash-tail=0"

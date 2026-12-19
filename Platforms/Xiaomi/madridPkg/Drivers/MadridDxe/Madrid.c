@@ -71,7 +71,7 @@ InstallRamGop (DISPLAY *D, UINT32 Width, UINT32 Height, UINT32 Stride)
   D->Info.HorizontalResolution = Width;
   D->Info.VerticalResolution   = Height;
   D->Info.PixelsPerScanLine    = Stride;
-  D->Info.PixelFormat          = PixelRedGreenBlueReserved8BitPerColor;
+  D->Info.PixelFormat          = PixelBlueGreenRedReserved8BitPerColor;
   D->Mode.MaxMode = 1;
   D->Mode.Info = &D->Info;
   D->Mode.SizeOfInfo = sizeof (D->Info);

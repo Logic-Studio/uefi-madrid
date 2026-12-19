@@ -15,7 +15,7 @@ from board import ROOT, require
 def snapshot(ram, address, path):
     width, height, stride = 1208, 2624, 1216
     length = height * stride * 4
-    require(0x42000000 <= address <= 0x50000000 - length, "outside GOP heap")
+    require(0x42000000 <= address <= 0x70000000 - length, "outside GOP heap")
     with ram.open("rb") as stream:
         stream.seek(address - 0x40000000)
         raw = stream.read(length)
@@ -26,7 +26,7 @@ def snapshot(ram, address, path):
         row = raw[start:start+width*4]
         rgb = bytearray(width*3)
         for channel in range(3):
-            rgb[channel::3] = row[channel::4]
+            rgb[channel::3] = row[2-channel::4]
         rows.append(0)
         rows.extend(rgb)
 
@@ -39,8 +39,8 @@ def snapshot(ram, address, path):
     return zlib.crc32(rows)
 
 
-def session(cmd, manual=False):
-    keys = iter(b"1j\rx12")
+def session(cmd, manual=False, darwin=False):
+    keys = iter(b"3" if darwin else b"1j\rx12")
     frames = []
     directory = ROOT / "Build/menu"
     directory.mkdir(parents=True, exist_ok=True)
@@ -59,6 +59,12 @@ def session(cmd, manual=False):
                     data = os.read(vm.stdout.fileno(), 4096)
                     require(data and len(output) < 65536, "unexpected guest exit or log flood")
                     output.extend(data)
+                    if output.endswith(b"MADRID:ENTRY41\n"):
+                        from handoff import validate
+                        require(darwin or manual, "unexpected DarwinBoot entry")
+                        require(b"xnu: handing off 0 staged kext(s) to loader" in output, "loader not called")
+                        validate(ram)
+                        return bytes(output)
                     if manual:
                         print(data.decode("ascii", "replace"), end="", flush=True)
                     require(not re.search(rb"MADRID:E[0-9]{2}", output), "guest reported failure")
@@ -69,17 +75,18 @@ def session(cmd, manual=False):
                     dest = directory / ("current.png" if manual else f"{len(frames):02}.png")
                     frames.append(snapshot(ram, int(match[1], 16), dest))
                     if manual:
-                        key = input(f"{dest} [1/2, j/k, Enter] ") or "\r"
-                        require(key in ("1", "2", "j", "k", "\r"), "unknown key")
+                        key = input(f"{dest} [1/2/3, j/k, Enter] ") or "\r"
+                        require(key in ("1", "2", "3", "j", "k", "\r"), "unknown key")
                         vm.stdin.write(key.encode())
                         deadline = time.monotonic() + 20
                     else:
                         vm.stdin.write(bytes([next(keys)]))
+                require(not darwin, "DarwinBoot returned to menu")
                 if not manual:
                     require(len(frames) == 6 and len(set(frames[:4])) == 4 and
                             frames[1] == frames[4] and frames[0] == frames[5], "menu redraw")
                     print("GOP frame CRC32:", [f"{v:08x}" for v in frames])
-                    require(frames[:4] == [0x7838a362, 0xa1e24177, 0xba254025, 0x6b6253f7],
+                    require(frames[:4] == [0x512bf8fe, 0xa1e24177, 0xba254025, 0x6b6253f7],
                             "review primary menu rendering")
                 return bytes(output)
             except BaseException:
