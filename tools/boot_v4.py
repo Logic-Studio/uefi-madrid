@@ -30,7 +30,8 @@ with tempfile.TemporaryDirectory() as tmp:
     pos = report["shim_bytes"] + fd.stat().st_size
     packed = Path("Build/fixture.unxn").read_bytes()
     if (header != 1584 or ram or report["header_version"] != 4 or
-            len(data) != 4096 + ((size + 4095) & -4096) or
+            struct.unpack_from("<I", data, 1580)[0] != 4096 or any(data[-4096:]) or
+            len(data) != 8192 + ((size + 4095) & -4096) or
             struct.unpack_from("<Q", body, 16)[0] != len(body) or
             body[pos:] != packed.ljust((len(packed)+4095) & -4096, b"\0")):
         raise ValueError("v4 envelope or embedded FAT mismatch")

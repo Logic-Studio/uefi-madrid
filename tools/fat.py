@@ -42,9 +42,9 @@ def build(files=()):
     cluster = 5
     for index, (name, content) in enumerate(files, start=1):
         count = (len(content) + 511) // 512
-        if not count or index >= 31 or cluster + count > 2034 or len(name) > 11:
+        if not count or index >= 13 or cluster + count > 2034 or len(name) > 11:
             raise ValueError("invalid lab file")
-        offset = 13 * 512 + 32 * index
+        offset = 16 * 512 + 32 * (index + 3)
         buf[offset:offset+32] = entry(name, cluster, len(content))
         start = (13 + cluster) * 512
         buf[start:start+len(content)] = content

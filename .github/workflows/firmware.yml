@@ -81,6 +81,8 @@ jobs:
         run: python3 board/tools/test_fd.py
       - name: Exercise the volatile firmware
         run: python3 board/tools/emulate.py
+      - name: Verify both DarwinEnter handoffs after ExitBootServices
+        run: python3 board/tools/handoff.py
       - name: Save virtual GOP menu frames
         uses: actions/upload-artifact@v4
         with:

@@ -39,8 +39,8 @@ def snapshot(ram, address, path):
     return zlib.crc32(rows)
 
 
-def session(cmd, manual=False):
-    keys = iter(b"1j\rx12")
+def session(cmd, manual=False, darwin=False):
+    keys = iter(b"3" if darwin else b"1j\rx12")
     frames = []
     directory = ROOT / "Build/menu"
     directory.mkdir(parents=True, exist_ok=True)
@@ -59,6 +59,12 @@ def session(cmd, manual=False):
                     data = os.read(vm.stdout.fileno(), 4096)
                     require(data and len(output) < 65536, "unexpected guest exit or log flood")
                     output.extend(data)
+                    if output.endswith(b"MADRID:ENTRY41\n"):
+                        from handoff import validate
+                        require(darwin or manual, "unexpected DarwinBoot entry")
+                        require(b"xnu: handing off 0 staged kext(s) to loader" in output, "loader not called")
+                        validate(ram)
+                        return bytes(output)
                     if manual:
                         print(data.decode("ascii", "replace"), end="", flush=True)
                     require(not re.search(rb"MADRID:E[0-9]{2}", output), "guest reported failure")
@@ -75,6 +81,7 @@ def session(cmd, manual=False):
                         deadline = time.monotonic() + 20
                     else:
                         vm.stdin.write(bytes([next(keys)]))
+                require(not darwin, "DarwinBoot returned to menu")
                 if not manual:
                     require(len(frames) == 6 and len(set(frames[:4])) == 4 and
                             frames[1] == frames[4] and frames[0] == frames[5], "menu redraw")

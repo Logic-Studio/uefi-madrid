@@ -11,6 +11,19 @@
 #include <Protocol/UniXNUMenuPlugin.h>
 
 STATIC BOOLEAN Waiting;
+STATIC EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL LabOutput;
+
+// Route DarwinBoot Print() diagnostics to the same diskless PL011 session.
+STATIC EFI_STATUS EFIAPI
+PrintLine (EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL *This, CHAR16 *Line)
+{
+  while (*Line != 0) {
+    UINT8 Byte = (UINT8)*Line++;
+    SerialPortWrite (&Byte, 1);
+  }
+  return EFI_SUCCESS;
+}
+
 STATIC EFI_SIMPLE_TEXT_INPUT_PROTOCOL Input;
 STATIC EFI_SERIAL_IO_PROTOCOL Serial;
 STATIC struct {
@@ -121,6 +134,8 @@ StartMenu (EFI_HANDLE Image, EFI_HANDLE Display)
 
   gST->ConsoleInHandle = Console;
   gST->ConIn = &Input;
+  LabOutput.OutputString = PrintLine;
+  gST->ConOut = &LabOutput;
   gST->ConsoleOutHandle = Display;
   gST->Hdr.CRC32 = 0;
   gST->Hdr.CRC32 = CalculateCrc32 (gST, gST->Hdr.HeaderSize);

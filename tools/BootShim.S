@@ -23,7 +23,8 @@ boot:
   ldr x7, length
   adr x6, start
   sub x6, x1, x6
-  add x6, x6, #0x200, lsl #12
+  mov x3, #FD_SIZE
+  add x6, x6, x3
   subs x7, x7, x6
   b.ls stop
   cmp x7, #0x100, lsl #12

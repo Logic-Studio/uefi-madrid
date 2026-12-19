@@ -30,7 +30,7 @@ def status_crc(rear):
     return zlib.crc32(pixels)
 
 
-def loader(argument):
+def loader(argument, target=base):
     # AArch64 MOVZ X0, #slot, LSL #16 / MOVZ X16, #FD, LSL #16 / BR X16.
     # QEMU loads these three instructions in synthetic RAM beside its cookie.
     def mov(register, value):
@@ -38,14 +38,17 @@ def loader(argument):
             raise ValueError("lab address")
         return 0xd2a00000 | ((value >> 16) << 5) | register
 
-    return struct.pack("<3I", mov(0, argument), mov(16, base), 0xd61f0200)
+    return struct.pack("<3I", mov(0, argument), mov(16, target), 0xd61f0200)
 
 
-def command(cookie=True, dtb=True, fixture=True, altered=None, argument=0x41300000, packed=False):
+def command(cookie=True, dtb=True, fixture=True, altered=None, argument=0x41300000, packed=False, v4=False):
     cmd = ["qemu-system-aarch64", "-machine", "virt,gic-version=3", "-cpu", profile["cpu"],
            "-m", f"{profile['ram_mib']}M", "-smp", "1", "-nodefaults", "-display", "none",
            "-nic", "none", "-serial", "stdio", "-monitor", "none", "-no-reboot"]
-    if packed:
+    if v4:
+        if packed or altered or not fixture:
+            raise ValueError("ambiguous v4 inputs")
+    elif packed:
         source = ROOT / "Build/fixture.unxn"
         address, capacity = CONFIG["virt_regions"]["PackedInitrd"]
         size = source.stat().st_size
@@ -63,8 +66,10 @@ def command(cookie=True, dtb=True, fixture=True, altered=None, argument=0x413000
     if cookie:
         cmd += ["-device", "loader,addr=0x40ff0000,data=0x4d414452,data-len=4"]
     shim = ROOT / "Build/virt-entry.bin"
-    shim.write_bytes(loader(argument))
-    cmd += ["-device", f"loader,file={fd},addr={base:#x},force-raw=on",
+    target = 0x41800000 if v4 else base
+    image = ROOT / "Build/v4.bin" if v4 else fd
+    shim.write_bytes(loader(argument, target))
+    cmd += ["-device", f"loader,file={image},addr={target:#x},force-raw=on",
             "-device", f"loader,file={shim},addr=0x40ff1000,cpu-num=0,force-raw=on"]
     return cmd
 
