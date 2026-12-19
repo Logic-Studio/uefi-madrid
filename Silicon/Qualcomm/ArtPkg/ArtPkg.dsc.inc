@@ -1,7 +1,7 @@
-# SM8975 description. No GIC driver dispatch in the emulator profile.
+# QEMU virt only. SM8975 register descriptions stay in the board HOB.
 [PcdsFixedAtBuild]
-  gArmTokenSpaceGuid.PcdGicDistributorBase|0x17000000
-  gArmTokenSpaceGuid.PcdGicRedistributorsBase|0x17080000
+  gArmTokenSpaceGuid.PcdGicDistributorBase|0x08000000
+  gArmTokenSpaceGuid.PcdGicRedistributorsBase|0x080a0000
 
 [LibraryClasses]
   PlatformSecLib|ArtPkg/Library/PlatformSecLib/PlatformSecLib.inf

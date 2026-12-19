@@ -22,6 +22,29 @@ class MenuDisk(unittest.TestCase):
         self.assertEqual([(bits >> (12*n)) & 4095 for n in range(6)],
                          [4088, 4095, 4095, 4095, 4095, 0])
 
+    def test_payload(self):
+        files = [(b"KERNEL", bytes(range(256))*9), (b"KERNEL  ADT", b"test" * 211),
+                 (b"INITRD", bytes(16384))]
+        disk = fat.build(files)
+        self.assertEqual(disk[512:3584], disk[3584:6656])
+        used = set()
+        for i, (filename, data) in enumerate(files):
+            pos = 16 * 512 + (4+i)*32
+            self.assertEqual(disk[pos:pos+11].rstrip(), filename)
+            cluster, size = struct.unpack_from("<HI", disk, pos+26)
+            self.assertEqual(size, len(data))
+            buf = bytearray()
+            while cluster != 0xfff:
+                self.assertTrue(5 <= cluster < 2034 and cluster not in used)
+                used.add(cluster)
+                buf += disk[(cluster+13)*512:(cluster+14)*512]
+                bits, = struct.unpack_from("<H", disk, 512 + 3*cluster//2)
+                cluster = (bits >> (4 * (cluster % 2))) & 4095
+            self.assertEqual(buf[:size], data)
+        for invalid in (b"", bytes(1024*1024)):
+            with self.assertRaises(ValueError):
+                fat.build([(b"BAD", invalid)])
+
     def test_config(self):
         disk = self.image
 

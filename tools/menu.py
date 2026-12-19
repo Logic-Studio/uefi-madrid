@@ -86,7 +86,8 @@ def session(cmd, manual=False, darwin=False):
                     require(len(frames) == 6 and len(set(frames[:4])) == 4 and
                             frames[1] == frames[4] and frames[0] == frames[5], "menu redraw")
                     print("GOP frame CRC32:", [f"{v:08x}" for v in frames])
-                    require(all(frames), "empty menu frame")
+                    require(frames[:4] == [0x512bf8fe, 0xa1e24177, 0xba254025, 0x6b6253f7],
+                            "review primary menu rendering")
                 return bytes(output)
             except BaseException:
                 print(output[-3000:].decode("ascii", "replace"))

@@ -25,13 +25,14 @@ def validate(ram):
     video, display, row, width, height, depth = struct.unpack_from("<6Q", args, 40)
     require((display, row, width, height, depth) == (1, 4864, 1208, 2624, 32), "GOP ABI")
     require(pa + size <= video <= 0x70000000 - row * height, "video overlaps owned RAM")
-    require(args[108:].split(b"\0", 1)[0] == b"madrid-lab window-auto=0", "command line")
+    require(args[108:].split(b"\0", 1)[0] == b"madrid-lab outside-bs=0 payload-disk-outside=0 outside-splash-tail=0", "command line")
     tree_va, length = struct.unpack_from("<QI", args, 96)
     address = tree_va - va + pa
     source = (ROOT / "Build/guest.adt").read_bytes()
     require(address == x0 + 16384 and length == len(source), "ADT translation")
     tree = bytearray(read(address, length))
-    for key, count in [(b"RAMDisk", 16), (b"darwinboot-loader-inputs", 64)]:
+    for key, count in [(b"RAMDisk", 16), (b"darwinboot-loader-inputs", 64),
+                       (b"darwinboot-memory-outside", 256)]:
         tag = struct.pack("<32sI", key, count)
         require(source.count(tag) == 1, "ADT property count")
         start = source.index(tag) + len(tag)
@@ -40,6 +41,17 @@ def validate(ram):
             require(disk == (address + length + 16383) & -16384 and nbytes == len(SEED)
                     and top == disk + nbytes <= pa + size, "initrd placement")
             require(read(disk, nbytes) == SEED, "initrd data")
+        elif count == 256:
+            ranges = sorted((a, a+n) for a, n in struct.iter_unpack("<QQ", tree[start:start+count])
+                            if a or n)
+            require(ranges, "no outside memory in final EFI map")
+            prev = 0x42000000
+            for a, b in ranges:
+                require(prev <= a < b <= 0x70000000 and (a | b) % 4096 == 0, "outside bounds")
+                require(a >= pa + size and (b <= video or a >= video + row*height),
+                        "outside memory overlaps window or GOP")
+                prev = b
+            print("EFI to ADT free ranges:", [(hex(a), hex(b)) for a, b in ranges])
         else:
             buf, length_in, kind, state, _ = struct.unpack_from("<QQIIQ", tree, start + 32)
             print(f"EFI initrd source={buf:#x} type={kind} state={state:#x}")

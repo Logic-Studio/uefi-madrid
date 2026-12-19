@@ -1,10 +1,17 @@
-# uefi-madrid · v0.4.0 · UniXNU V2
+# uefi-madrid · v0.4.1 · DarwinBoot & Boot Payload
 
 面向 Xiaomi 18 Pro Max（madrid，SM8975 Art / ArtP）的 [Mu-Silicium](https://github.com/Project-Silicium/Mu-Silicium/tree/08427148f2f344615b0106922aefdfaea6f1269c) 最小 AArch64 平台。延续 [UniXNU-madrid 的 iOS 27.0.1 配置](https://github.com/Logic-Studio/UniXNU-madrid/tree/9d746558bf3ba2dc77f786d892fc4d1b5010bf47)。v0.3.7 在 QEMU 中从只读 FAT12 卷加载配置，运行上游 UniXNU 图形菜单和 Madrid 诊断插件。
 
-**仅限主机离线验证。禁止在手机上启动或刷入此 FD。** 物理内存、入口状态和原厂引导链尚未确认。仓库不生成 Android 启动镜像，不发布固件二进制。没有 BootShim、BDS、变量存储、分区驱动或重启流程。不得改动任何系统分区、槽位或 `persist`。
+**仅限主机离线验证。禁止在手机上启动或刷入此 FD。** 物理内存、入口状态和原厂引导链尚未确认。只在临时目录生成无签名的 Android v4 测试镜像。BootShim 专用于 QEMU，未提供真机 BDS、变量存储、分区驱动或重启流程。不得改动任何系统分区、槽位或 `persist`。
 
 [v0.2.2–v0.2.5 交接记录](Probe/Handoff.md)列出了原厂内存图、主屏 GOP 继承条件和未验证项。独立 EFI 应用与平台 FD 分开编译。
+
+## v0.4.1 · DarwinBoot 交接
+
+1. 构建使用 UniXNU 选定的 [DarwinBoot](https://github.com/UniXNU/DarwinBoot) 原始 INF、C 和汇编，通过 APRIORI 从固件卷加载，注册 UniXNU loader v2。菜单第三项通过原生 xnu 类型请求加载 KERNEL、KERNEL.ADT 和 INITRD。
+2. [payload.py](tools/payload.py) 用 Madrid 板级树、手机 profile 和模拟 RAM 生成 ADT。KERNEL 是自制的 arm64e Mach-O MH_EXECUTE 入口测试程序。它不包含 Apple 内核，不能验证 PAC、iOS 27 驱动或 XNU ABI 兼容性。
+3. [boot_v4.py](tools/boot_v4.py) 调用上游 bootimg.build 与 Mu mkbootimg，检查内嵌压缩卷、空 ramdisk 字段、4 KiB 空签名槽、追加 DTB 和 8 个损坏样本。主机模拟 Android 加载器的解包步骤，QEMU 执行解包所得的 [BootShim](tools/BootShim.S)，由它复制 FD 并设置邮箱。另一组实验通过 /chosen 直接提供 FAT12。
+4. [entry.S](tools/entry.S) 在 DarwinEnter 跳转后记录 x0、PC、CurrentEL 和 SCTLR，向虚拟 PL011 输出 ENTRY41 后等待。宿主通过 [handoff.py](tools/handoff.py) 检查寄存器、boot_args、GOP、ADT、最终 EFI 内存图对应的输入记录和窗口外空闲范围、RAM Disk 内容及边界。测试只接受当前上游 BootArgs.h 的布局。
 
 ## v0.4.0 框架回归
 
@@ -12,7 +19,7 @@ CI 先用设备库验证 16 KiB 和 4 KiB CPU 配置、补丁摘要、五组 DTB
 
 ## v0.3.8 真机观测与独立探针
 
-[硬件交接记录](Probe/Handoff.md)涵盖本次 Android 只读采样和剩余阻塞项。[独立 ARM64 探针](Probe/README.md)只在宿主模拟服务中取样。QEMU 菜单保持 v0.3.7 的测试配置。两个目标分开构建，不将原厂地址写入 QEMU 的内存映射。
+[硬件交接记录](Probe/Handoff.md)涵盖本次 Android 只读采样和剩余阻塞项。[独立 ARM64 探针](Probe/README.md)只在宿主模拟服务中取样。两个目标分开构建，不将原厂地址写入 QEMU 的内存映射。
 
 ## 从设备树到 DXE
 
@@ -29,27 +36,27 @@ CI 先用设备库验证 16 KiB 和 4 KiB CPU 配置、补丁摘要、五组 DTB
 | 主屏 | 1208 × 2624 | 1216 | 32 字节 | 竖条 |
 | 背屏 | 596 × 976 | 640 | 176 字节 | 横条 |
 
-模拟 AB24 的 RGB 字节顺序，GOP 第四字节保留为零。宿主独立生成预期图案，按行加入 0xA5 填充并核对整帧 CRC32。绘制背屏后复核主屏校验值。实测行距来自 Android 合成缓冲，尚未确认启动扫描缓冲。
+按 DarwinBoot 的要求使用 BGR 字节顺序，GOP 第四字节保留为零。宿主独立生成预期图案，按行加入 0xA5 填充并核对整帧 CRC32。绘制背屏后复核主屏校验值。实测行距来自 Android 合成缓冲，尚未确认启动扫描缓冲。
 
 ## 启动诊断与交接验证
 
 本轮延续 v0.2.x 的平台诊断。真机首启仍待验证。模拟器启动顺序如下。
 
 1. SEC 和 DXE 向同一 1024 字节内存环写入串口记录。阶段 01 对照交接前缀，并在独立缓冲中测试回绕。日志只存在于本次虚拟机内存。
-2. [VirtProbe.S](Platforms/Xiaomi/madridPkg/Drivers/MadridDxe/VirtProbe.S) 检查虚拟计数器频率非零且计数递增，查询 QEMU 的 PSCI_VERSION（HVC）。DXE 只读两个 PIDR2 确认模拟 GICv3。Madrid 运行树描述的是 SMC。这里没有设置中断路由、启动次核或编程手机计时器。
+2. [VirtProbe.S](Platforms/Xiaomi/madridPkg/Drivers/MadridDxe/VirtProbe.S) 检查虚拟计数器频率非零且计数递增，查询 QEMU 的 PSCI_VERSION（HVC）。DXE 只读两个 PIDR2 确认模拟 GICv3。Madrid 运行树描述的是 SMC。这里模拟机使用 Mu ARM GIC 与定时器驱动，未启动次核或编程手机计时器。
 3. 阶段 03 暂存 EL1 向量基址和中断掩码，执行一次受控 BRK。仅恢复本测试指令产生的断点，核对 ESR 为 F2000020，其他异常停在等待循环。此测试不提供通用崩溃转储。
 4. 阶段 04 在四色条测试之后显示主屏 “8975 04” 和背屏 “04”。宿主独立校验两个旋转方向的字形和整帧内容。
 
 5. [RamDisk.c](Platforms/Xiaomi/madridPkg/Drivers/MadridDxe/RamDisk.c) 检查唯一的 Block I/O 句柄和 UniXNU 设备路径 GUID。核对 FAT12 标识与扇区签名，再检查错误媒体 ID、非整扇区长度、跨末端访问、越界 LBA 和写保护。仅对已识别的模拟 RAM 盘请求写入并要求返回 EFI_WRITE_PROTECTED，最后重读末扇区。成功日志为 `MADRID:05 UniXNURamDiskDxe 2048x512 READONLY OK`。协议未发布时 MadridDxe 不会被调度，宿主检查失败。
 
-6. 通过 APRIORI 调度 EnglishDxe、DiskIoDxe 和 EnhancedFatDxe。连接 RAM 盘后，在同一设备句柄上检查 Disk I/O、跨扇区读取和 Simple File System。打开根目录及菜单配置。检查实际协议是否已安装，兼容已经连接的控制器。
+6. 通过 APRIORI 调度 ArmCpuDxe、ArmGicV3Dxe、TimerDxe、DarwinBoot、EnglishDxe、DiskIoDxe 和 EnhancedFatDxe。连接 RAM 盘后，在同一设备句柄上检查 Disk I/O、跨扇区读取和 Simple File System。打开根目录及菜单配置。检查实际协议是否已安装，兼容已经连接的控制器。
 7. [Menu.c](Platforms/Xiaomi/madridPkg/Drivers/MadridDxe/Menu.c) 按 GUID 提取固件卷内的上游 UniXNU 应用，通过 LoadImage 和 StartImage 启动。主屏 RAM GOP 负责显示。虚拟 PL011 提供按键和日志，串口协议仅实现本测试所需的 Write。退出后检查背屏 CRC 未变，返回 MadridDxe 后停机。
 
 ## 菜单操作与验收
 
-[配置](Resources/Configs/unixnu.toml)只启用 Tools 与 Return to firmware。选择 Tools 后可进入 Madrid diagnostics，检查主屏几何并显示本次测试卷信息。按任意受支持的键返回。Return to firmware 返回模拟调用方。界面上的 0.1.0 是上游应用版本，Madrid 集成版本为 v0.3.7。
+[配置](Resources/Configs/unixnu.toml)包含 Tools、Return to firmware 和 DarwinBoot lab。选择 Tools 后可进入 Madrid diagnostics，检查主屏几何并显示本次测试卷信息。按任意受支持的键返回。Return to firmware 返回模拟调用方。界面上的 0.1.0 是上游应用版本，Madrid 集成版本为 v0.4.1。
 
-在下方构建完成后，从仓库根目录运行 `python3 tools/menu.py`。每次等待输入时，用图片查看器打开或刷新 `Build/menu/current.png`。在终端输入 j 或 k 并回车选择，直接回车确认，也可键入 1 或 2 并回车选择对应项。串口输入仅供 QEMU，尚未接入手机按键或触控。
+在下方构建完成后，从仓库根目录运行 `python3 tools/menu.py`。每次等待输入时，用图片查看器打开或刷新 `Build/menu/current.png`。在终端输入 j 或 k 并回车选择，直接回车确认，也可键入 1、2 或 3 并回车选择对应项。串口输入仅供 QEMU，尚未接入手机按键或触控。
 
 自动测试按顺序输入 1、j、回车、x、1、2。宿主从 QEMU 临时共享 RAM 中读取受限于 DXE 堆的主屏帧，移除每行填充，保存六张 PNG，校验四种画面及两次返回后的整帧 CRC。流水线只上传菜单截图，保留七天。
 
@@ -57,7 +64,7 @@ CI 先用设备库验证 16 KiB 和 4 KiB CPU 配置、补丁摘要、五组 DTB
 
 构建直接使用 [UniXNU main 的 RAM Disk 驱动](https://github.com/UniXNU/UniXNU/tree/main/package/UniXNUPkg/Driver/UniXNURamDiskDxe)，日志记录实际提交。保留上游邮箱优先和 /chosen 回退逻辑。QEMU 提供独立邮箱页，DXE 堆不扩大。测试先用上游 ramdisk.py 和 TianoCompress 往返校验 FAT12，再分别加载原始卷和 UNXNFAT1 压缩卷。压缩测试不给 /chosen 地址填充数据，避免误走回退路径。两个场景均检查菜单操作、画面和退出结果。BaseFdtLib 使用 Mu_Basecore 固定的 libfdt。驱动从 SEC 交接取得 FDT，在邮箱无效时解析 /chosen 并发布只读块设备。MadridDxe 的调度依赖 gEfiBlockIoProtocolGuid。诊断应用 Probe 与此路径无关。
 
-构建只向临时 DTS 添加 64 位 chosen initrd 边界，指向 由 [fat.py](tools/fat.py) 创建的 1 MiB FAT12 卷，含双 FAT、长文件名和单个配置文件。SEC 根据编译时的完整 FDT 和数据 CRC32 检查一致性。E10 表示 FDT 或 GIC PCD 不匹配，E11 表示数据缺失或损坏，两者均在 DXE 前返回。CRC 仅用于测试。RAM 盘不含可执行负载，无真机交接。
+构建只向临时 DTS 添加 64 位 chosen initrd 边界，指向 由 [fat.py](tools/fat.py) 创建的 1 MiB FAT12 卷，含双 FAT、长文件名、配置和交接测试文件。SEC 根据编译时的完整 FDT 和数据 CRC32 检查一致性。E10 表示 FDT 或 GIC PCD 不匹配，E11 表示数据缺失或损坏，两者均在 DXE 前返回。CRC 仅用于测试。无真机交接。
 
 ## 复现
 
@@ -70,6 +77,7 @@ git -C ../mu submodule update --init Mu_Basecore
 git -C ../mu/Mu_Basecore submodule update --init MdePkg/Library/BaseFdtLib/libfdt
 git clone --no-checkout https://github.com/UniXNU/UniXNU.git ../unixnu
 git -C ../unixnu checkout main
+git -C ../unixnu submodule update --init --depth 1 -- drivers/DarwinBoot
 git clone --no-checkout https://github.com/Logic-Studio/UniXNU-madrid.git ../madrid
 git -C ../madrid fetch origin 9d746558bf3ba2dc77f786d892fc4d1b5010bf47
 git -C ../madrid checkout --detach 9d746558bf3ba2dc77f786d892fc4d1b5010bf47
@@ -82,9 +90,10 @@ python3 tools/test_fat.py -v
 bash tools/build.sh ../mu ../madrid ../soc ../unixnu
 python3 tools/test_fd.py
 python3 tools/emulate.py
+python3 tools/handoff.py
 ```
 
-[DSC](Platforms/Xiaomi/madridPkg/madrid.dsc) 和 [FDF](Platforms/Xiaomi/madridPkg/madrid.fdf) 生成 `Build/Madrid/RELEASE_CLANGPDB/FV/SILICIUM_UEFI.fd`。构建脚本调用 [verify.py](tools/verify.py) 检查 2 MiB 大小、AArch64 分支、内外 FV 头和校验和、LZMA 解压、FFS 类型及 GUID，APRIORI 顺序及八个 AArch64 模块的架构。SHA-256 随每次构建记录在日志中。
+[DSC](Platforms/Xiaomi/madridPkg/madrid.dsc) 和 [FDF](Platforms/Xiaomi/madridPkg/madrid.fdf) 生成 `Build/Madrid/RELEASE_CLANGPDB/FV/SILICIUM_UEFI.fd`。构建脚本调用 [verify.py](tools/verify.py) 检查 2 MiB 大小、AArch64 分支、内外 FV 头和校验和、LZMA 解压、FFS 类型及 GUID，APRIORI 顺序及十二个 AArch64 模块的架构。SHA-256 随每次构建记录在日志中。
 
 ## 模拟边界
 
@@ -101,9 +110,11 @@ python3 tools/emulate.py
 | 0x41400000 – 0x41401000 | SEC 和 DXE 共享日志页 |
 | 0x41500000 – 0x41600000 | 测试 initrd |
 | 0x41600000 – 0x41700000 | 压缩测试卷槽 |
-| 0x42000000 – 0x50000000 | DXE 堆及临时帧缓冲 |
+| 0x41700000 – 0x41700020 | 入口寄存器回读 |
+| 0x41800000 – 0x41c00000 | v4 解压暂存区 |
+| 0x42000000 – 0x70000000 | DXE 堆及临时帧缓冲 |
 | 0xa70ff000 – 0xa7100000 | QEMU 专用上游邮箱，不能据此分配真机内存 |
 
 [模拟器测试](tools/emulate.py) 使用单核 Cortex-A72、EL1、2 GiB 虚拟 RAM，不接磁盘或网络。无检查字时应无串口输出，缺失 FDT、缺失或损坏测试数据时应报告相应错误码。正常输入须完成七个阶段并输出 HALT。宿主限时终止等待中的 QEMU。入口检查用于防止误用，不能保证手机启动安全。
 
-该配置没有编程 SM8975 的 GIC、定时器、SMMU、UFS、UART 或 DSI。仍需只读证据确认固件可分配内存和具名动态保留区、引导参数、可继承的帧缓冲地址及行跨度、正常系统恢复路径。完整 [UniXNU 固件集成](https://unixnu.com/porting/uefi-firmware) 还需 DarwinBoot 交接。本阶段只验证模拟载荷交接，未运行手机 BootShim、iOS 或 XNU。
+该配置没有编程 SM8975 的 GIC、定时器、SMMU、UFS、UART 或 DSI。仍需只读证据确认固件可分配内存和具名动态保留区、引导参数、可继承的帧缓冲地址及行跨度、正常系统恢复路径。本阶段只验证模拟载荷交接，未运行手机 BootShim、iOS 或 XNU。

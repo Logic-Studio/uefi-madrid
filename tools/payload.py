@@ -26,7 +26,8 @@ def files(board, soc, upstream, out):
     cfg = tomllib.loads((board / "board.toml").read_text(encoding="utf8"))
     profile = board / "profiles/os" / cfg["board"]["os_profile"] / "profile.toml"
     config = merge(tomllib.loads(profile.read_text(encoding="utf8")), cfg)
-    config["payload"]["adt"].update(owned_memory_size=0x10000000, loader_inputs=True)
+    config["payload"]["adt"].update(owned_memory_size=0x10000000, loader_inputs=True,
+                                    owned_memory_outside_ranges=16)
     source = out / "guest.dts"
     source.write_text('/include/ "madrid.dts"\n/ { memory@42000000 { device_type = "memory"; '
                       'reg = <0 0x42000000 0 0x10000000>; }; };\n')

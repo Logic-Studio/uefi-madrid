@@ -18,8 +18,8 @@ PlatformPeim (VOID)
   }
 
   if ((CalculateCrc32 ((VOID *)(UINTN)Dtb, MADRID_FDT_SIZE) != MADRID_FDT_CRC) ||
-      (mMadrid.GicD != FixedPcdGet64 (PcdGicDistributorBase)) ||
-      (mMadrid.GicR != FixedPcdGet64 (PcdGicRedistributorsBase))) {
+      (0x08000000 != FixedPcdGet64 (PcdGicDistributorBase)) ||
+      (0x080a0000 != FixedPcdGet64 (PcdGicRedistributorsBase))) {
     STATIC UINT8 Error[] = "MADRID:E10 FDT\n";
     SerialPortWrite (Error, sizeof (Error) - 1);
     return EFI_COMPROMISED_DATA;
