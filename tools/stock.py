@@ -178,7 +178,7 @@ def exclusions(memory, live):
 
 if __name__ == "__main__":
     board = Path(sys.argv[1]).resolve()
-    checked_repo(board, "8819a879cafe04186fc8dd342baa2bff69c878ff")
+    checked_repo(board, "9d746558bf3ba2dc77f786d892fc4d1b5010bf47")
     sys.path.insert(0, str(board / "tools"))
 
     def evidence(name):

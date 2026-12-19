@@ -48,7 +48,7 @@ def session(cmd, manual=False):
         ram = Path(temp) / "ram"
         cmd = cmd.copy()
         cmd[cmd.index("-machine")+1] += ",memory-backend=lab"
-        cmd.extend(["-object", f"memory-backend-file,id=lab,size=256M,mem-path={ram},share=on"])
+        cmd.extend(["-object", f"memory-backend-file,id=lab,size={cmd[cmd.index('-m')+1]},mem-path={ram},share=on"])
         with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0) as vm:
             output = bytearray()
             try:

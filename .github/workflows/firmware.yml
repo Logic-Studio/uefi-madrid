@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: Logic-Studio/UniXNU-madrid
-          ref: 8819a879cafe04186fc8dd342baa2bff69c878ff
+          ref: 9d746558bf3ba2dc77f786d892fc4d1b5010bf47
           path: madrid
           persist-credentials: false
       - uses: actions/checkout@v6
@@ -44,7 +44,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: UniXNU/UniXNU
-          ref: 46e733132a52b16fb92f12802cfbe244814e6f2b
+          ref: main
           path: unixnu
           persist-credentials: false
       - name: Host prerequisites
@@ -52,6 +52,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install --no-install-recommends -y clang-18 llvm-18 lld-18 uuid-dev nasm acpica-tools qemu-system-arm device-tree-compiler
           python3 -m pip install --user --break-system-packages antlr4-python3-runtime==4.13.2 regex pefile
+      - name: Validate both V2 page configurations and patch manifest
+        run: python3 -B madrid/tools/check_board.py --soc soc --upstream unixnu
       - name: Execute standalone ARM64 probe with synthetic services
         working-directory: board
         run: |

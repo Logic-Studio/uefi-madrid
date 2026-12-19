@@ -35,6 +35,7 @@ def validate_banks(banks):
 def map_header(regions, exclusions):
     # These boundaries are also used by the DSC, loader and SEC entry code.
     expected = {"Virt_GicD": [0x08000000, 0x10000], "Virt_GicR": [0x080a0000, 0x20000],
+                "PackedInitrd": [0x41600000, 0x100000],
                 "TestInitrd": [0x41500000, 0x100000], "EarlyLog": [0x41400000, 0x1000], "Virt_PL011": [0x09000000, 0x1000], "UEFI_FD": [0x41000000, 0x200000],
                 "UEFI_Stack": [0x41200000, 0x40000], "Madrid_Fdt": [0x41300000, 0x10000],
                 "DXE_Heap": [0x42000000, 0x0e000000]}
@@ -52,13 +53,13 @@ def map_header(regions, exclusions):
 
 
 def generate(board, soc):
-    checked_repo(board, "8819a879cafe04186fc8dd342baa2bff69c878ff")
+    checked_repo(board, "9d746558bf3ba2dc77f786d892fc4d1b5010bf47")
     checked_repo(soc, "5176230be635d8ea5c54af475d7ab642c3f2717e")
     sys.path.insert(0, str(board / "tools"))
     import runtime
     from inventory import cells, memory, nodes, strings
 
-    require(CONFIG["validation"] == dict(machine="virt", cpu="cortex-a72", ram_mib=256,
+    require(CONFIG["validation"] == dict(machine="virt", cpu="cortex-a72", ram_mib=2048, mailbox=0xa70ff000,
                                           device_boot=False), "only the lab profile is defined")
     require(CONFIG["uefi_fd"] == dict(base=0x41000000, size=0x200000), "unexpected FD layout")
     dtb = ROOT / "Build/madrid.dtb"
@@ -130,6 +131,11 @@ def generate(board, soc):
     require(all(b <= 0x40ff0000 or a >= 0x40ff2000 for a, b in excluded),
             "loader collision")
     layout = map_header(CONFIG["virt_regions"], excluded)
+    # Separate QEMU-only ABI page. Never include it in phone RAM or the DXE heap.
+    mailbox = CONFIG["validation"]["mailbox"]
+    require(0x50000000 <= mailbox < 0x40000000 + CONFIG["validation"]["ram_mib"] * 2**20
+            and not mailbox % 4096, "mailbox outside QEMU backing")
+    layout += f"#define MAP_VirtMailbox {mailbox:#x}, 0x1000\n"
     (HEADER.parent.parent / "MemoryMapLib/VirtMap.h").write_text(layout, encoding="ascii")
     cpu = live["cpu"]
     require(cpu["midr"] == ["0x512f0031"] * 3 + ["0x511f0031"] * 3 + ["0x510f0031"] * 2
@@ -140,6 +146,8 @@ def generate(board, soc):
     rows = ["// Generated from UniXNU-madrid. Ranges are exclusions, never RAM grants.",
             f"#define MADRID_FDT_SIZE {len(blob)}",
             f"#define MADRID_FDT_CRC {zlib.crc32(blob):#x}U",
+            f"#define MAILBOX_BASE {mailbox:#x}ULL",
+            f"#define PACKED_BASE {CONFIG['virt_regions']['PackedInitrd'][0]:#x}ULL",
             f"#define TEST_BASE {start:#x}ULL",
             f"#define TEST_SIZE {end - start}",
             f"#define TEST_CRC {zlib.crc32(fixture):#x}U",

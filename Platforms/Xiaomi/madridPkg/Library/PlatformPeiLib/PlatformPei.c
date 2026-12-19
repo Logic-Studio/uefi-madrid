@@ -24,8 +24,13 @@ PlatformPeim (VOID)
     SerialPortWrite (Error, sizeof (Error) - 1);
     return EFI_COMPROMISED_DATA;
   }
-  // FDT CRC above pins the chosen properties verified during the build.
-  if (CalculateCrc32 ((VOID *)(UINTN)TEST_BASE, TEST_SIZE) != TEST_CRC) {
+  // The packed test leaves /chosen empty so fallback cannot mask a broken mailbox.
+  CONST UINT64 *Mailbox = (CONST UINT64 *)(UINTN)MAILBOX_BASE;
+  if (Mailbox[0] == 0x314B44524E584E55ULL) {
+    if (Mailbox[1] != PACKED_BASE || Mailbox[2] < 32 || Mailbox[2] > TEST_SIZE) {
+      return EFI_COMPROMISED_DATA;
+    }
+  } else if (CalculateCrc32 ((VOID *)(UINTN)TEST_BASE, TEST_SIZE) != TEST_CRC) {
     STATIC UINT8 Error[] = "MADRID:E11 INITRD\n";
     SerialPortWrite (Error, sizeof (Error) - 1);
     return EFI_COMPROMISED_DATA;
