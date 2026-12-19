@@ -52,7 +52,7 @@ def map_header(regions, exclusions):
 
 
 def generate(board, soc):
-    checked_repo(board, "8819a879cafe04186fc8dd342baa2bff69c878ff")
+    checked_repo(board, "ccf33ec3aef8858c63e894fc33b666eb5ab76661")
     checked_repo(soc, "5176230be635d8ea5c54af475d7ab642c3f2717e")
     sys.path.insert(0, str(board / "tools"))
     import runtime

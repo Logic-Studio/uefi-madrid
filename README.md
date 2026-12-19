@@ -1,10 +1,14 @@
-# uefi-madrid · v0.3.8 · Madrid Hardware Bring-up
+# uefi-madrid · v0.4.0 · UniXNU V2
 
-面向 Xiaomi 18 Pro Max（madrid，SM8975 Art / ArtP）的 [Mu-Silicium](https://github.com/Project-Silicium/Mu-Silicium/tree/08427148f2f344615b0106922aefdfaea6f1269c) 最小 AArch64 平台。延续 [UniXNU-madrid 的 iOS 27.0.1 配置](https://github.com/Logic-Studio/UniXNU-madrid/tree/8819a879cafe04186fc8dd342baa2bff69c878ff)。v0.3.7 在 QEMU 中从只读 FAT12 卷加载配置，运行上游 UniXNU 图形菜单和 Madrid 诊断插件。
+面向 Xiaomi 18 Pro Max（madrid，SM8975 Art / ArtP）的 [Mu-Silicium](https://github.com/Project-Silicium/Mu-Silicium/tree/08427148f2f344615b0106922aefdfaea6f1269c) 最小 AArch64 平台。延续 [UniXNU-madrid 的 iOS 27.0.1 配置](https://github.com/Logic-Studio/UniXNU-madrid/tree/ccf33ec3aef8858c63e894fc33b666eb5ab76661)。v0.3.7 在 QEMU 中从只读 FAT12 卷加载配置，运行上游 UniXNU 图形菜单和 Madrid 诊断插件。
 
 **仅限主机离线验证。禁止在手机上启动或刷入此 FD。** 物理内存、入口状态和原厂引导链尚未确认。仓库不生成 Android 启动镜像，不发布固件二进制。没有 BootShim、BDS、变量存储、分区驱动或重启流程。不得改动任何系统分区、槽位或 `persist`。
 
 [v0.2.2–v0.2.5 交接记录](Probe/Handoff.md)列出了原厂内存图、主屏 GOP 继承条件和未验证项。独立 EFI 应用与平台 FD 分开编译。
+
+## v0.4.0 框架回归
+
+CI 先用设备库验证 16 KiB 和 4 KiB CPU 配置、补丁摘要、五组 DTB 与模拟 ADT，再运行独立探针及 QEMU 菜单。两种页大小仅用于 XNU 配置验证，未改变 QEMU 固件页表。仍禁止设备启动。
 
 ## v0.3.8 真机观测与独立探针
 
@@ -12,13 +16,13 @@
 
 ## 从设备树到 DXE
 
-1. [board.py](tools/board.py) 核对 Madrid 运行时证据与 SM8975 公共设备树的固定提交，编译 Madrid DTS。检查板号、8 个 CPU 的 MPIDR、仅 CPU0 启用、PSCI SMC、19.2 MHz、三单元 GICv3、中断控制器以外的 SoC 直连节点禁用和双屏尺寸。逐项对照 [OTA 保留区证据](https://github.com/Logic-Studio/UniXNU-madrid/blob/8819a879cafe04186fc8dd342baa2bff69c878ff/evidence/memory-map.json)，生成构建专用的 `MadridData.h`。64 个固定区间只作排除依据。12 个动态区和无地址的 fastrpc_far_region 仍未解析。原厂占位 memory 节点不作为 DRAM。
-2. [ArtPkg](Silicon/Qualcomm/ArtPkg) 提供 GICD / GICR PCD、入口检查与板级 HOB 定义。Mu-Silicium SEC 使用 [Madrid 内存映射](Platforms/Xiaomi/madridPkg/Library/MemoryMapLib/MemoryMap.c) 建立虚拟机页表。平台库核对 FDT 的整份 CRC32 和两项 GIC PCD，发布 FV、板级数据和 FDT 地址。后者采用 [UniXNURamDiskDxe 读取的入口 HOB](https://github.com/UniXNU/UniXNU/blob/46e733132a52b16fb92f12802cfbe244814e6f2b/package/UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.c) 的 GUID 和 UINT64 布局。QEMU 入口通过 x0 传入模拟 DTB，SEC 暂存于日志页末尾。仅接受指定模拟槽，其他地址报告 E09。手机入口寄存器仍未知。
+1. [board.py](tools/board.py) 核对 Madrid 运行时证据与 SM8975 公共设备树的固定提交，编译 Madrid DTS。检查板号、8 个 CPU 的 MPIDR、仅 CPU0 启用、PSCI SMC、19.2 MHz、三单元 GICv3、中断控制器以外的 SoC 直连节点禁用和双屏尺寸。逐项对照 [OTA 保留区证据](https://github.com/Logic-Studio/UniXNU-madrid/blob/ccf33ec3aef8858c63e894fc33b666eb5ab76661/evidence/memory-map.json)，生成构建专用的 `MadridData.h`。64 个固定区间只作排除依据。12 个动态区和无地址的 fastrpc_far_region 仍未解析。原厂占位 memory 节点不作为 DRAM。
+2. [ArtPkg](Silicon/Qualcomm/ArtPkg) 提供 GICD / GICR PCD、入口检查与板级 HOB 定义。Mu-Silicium SEC 使用 [Madrid 内存映射](Platforms/Xiaomi/madridPkg/Library/MemoryMapLib/MemoryMap.c) 建立虚拟机页表。平台库核对 FDT 的整份 CRC32 和两项 GIC PCD，发布 FV、板级数据和 FDT 地址。后者采用 [UniXNURamDiskDxe 读取的入口 HOB](https://github.com/UniXNU/UniXNU/blob/0f59c6709de4cab67de1e0dc5e69942ebda2d3d5/package/UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.c) 的 GUID 和 UINT64 布局。QEMU 入口通过 x0 传入模拟 DTB，SEC 暂存于日志页末尾。仅接受指定模拟槽，其他地址报告 E09。手机入口寄存器仍未知。
 3. SEC 解压内层固件卷并进入 Microsoft Mu DXE Core。[MadridDxe](Platforms/Xiaomi/madridPkg/Drivers/MadridDxe/Madrid.c) 复核两个 HOB、64 个区间顺序和 FDT 魔数。它从 Boot Services 分配两个独立帧缓冲，分别注册 GOP 句柄。通过各自的句柄查询协议并绘制四色条，逐条读回边缘像素。背屏测试图案顺时针旋转 90°，GOP 本身保持原生坐标。两块物理面板均未访问。
 
 ## Art v2 与双屏验证
 
-[运行时记录](https://github.com/Logic-Studio/UniXNU-madrid/blob/8819a879cafe04186fc8dd342baa2bff69c878ff/docs/runtime.md)来自一台 OS4.0.36.0 样机。平台私有 HOB v2 包含 SoC ID 707、GPU 0x44051401、八核 MIDR、20 段 Android System RAM 及双屏行距。构建时用上游证据工具离线核对 12 个动态区间假设。MemoryMapLib 只编译由 virt 配置生成的映射，并检查页对齐、长度、重叠和越界。模拟区间与 Android 内存、固定保留区、内核保留区或动态候选地址冲突时拒绝构建。动态区地址不会写入固件。
+[运行时记录](https://github.com/Logic-Studio/UniXNU-madrid/blob/ccf33ec3aef8858c63e894fc33b666eb5ab76661/docs/runtime.md)来自一台 OS4.0.36.0 样机。平台私有 HOB v2 包含 SoC ID 707、GPU 0x44051401、八核 MIDR、20 段 Android System RAM 及双屏行距。构建时用上游证据工具离线核对 12 个动态区间假设。MemoryMapLib 只编译由 virt 配置生成的映射，并检查页对齐、长度、重叠和越界。模拟区间与 Android 内存、固定保留区、内核保留区或动态候选地址冲突时拒绝构建。动态区地址不会写入固件。
 
 | RAM GOP | 原生尺寸 | 每行像素 | 每行填充 | 图案 |
 | --- | --- | --- | --- | --- |
@@ -51,7 +55,7 @@
 
 ## 上游驱动与测试介质
 
-构建直接使用 [UniXNU 46e7331 的 INF 和 C 源文件](https://github.com/UniXNU/UniXNU/tree/46e733132a52b16fb92f12802cfbe244814e6f2b/package/UniXNUPkg/Driver/UniXNURamDiskDxe)。BaseFdtLib 使用 Mu_Basecore 固定的 libfdt。驱动先读取 SEC 给出的入口 HOB，解析 /chosen 并发布只读块设备。MadridDxe 的调度依赖 gEfiBlockIoProtocolGuid。诊断应用 Probe 与此路径无关。
+构建从固定提交导出 [UniXNU 0f59c67 的 INF 和 C 源文件](https://github.com/UniXNU/UniXNU/tree/0f59c6709de4cab67de1e0dc5e69942ebda2d3d5/package/UniXNUPkg/Driver/UniXNURamDiskDxe)。上游驱动会先读固定邮箱 0xA70FF000。该地址不在 virt 的 256 MiB RAM 内。构建仅在 Conf 的独立副本中将邮箱替换为三个零值，强制回退到 /chosen。源代码不匹配时中止。未启用内嵌载荷。BaseFdtLib 使用 Mu_Basecore 固定的 libfdt。驱动先读取 SEC 给出的入口 HOB，解析 /chosen 并发布只读块设备。MadridDxe 的调度依赖 gEfiBlockIoProtocolGuid。诊断应用 Probe 与此路径无关。
 
 构建只向临时 DTS 添加 64 位 chosen initrd 边界，指向 由 [fat.py](tools/fat.py) 创建的 1 MiB FAT12 卷，含双 FAT、长文件名和单个配置文件。SEC 根据编译时的完整 FDT 和数据 CRC32 检查一致性。E10 表示 FDT 或 GIC PCD 不匹配，E11 表示数据缺失或损坏，两者均在 DXE 前返回。CRC 仅用于测试。RAM 盘不含可执行负载，无真机交接。
 
@@ -65,10 +69,10 @@ git -C ../mu checkout --detach 08427148f2f344615b0106922aefdfaea6f1269c
 git -C ../mu submodule update --init Mu_Basecore
 git -C ../mu/Mu_Basecore submodule update --init MdePkg/Library/BaseFdtLib/libfdt
 git clone --no-checkout https://github.com/UniXNU/UniXNU.git ../unixnu
-git -C ../unixnu checkout --detach 46e733132a52b16fb92f12802cfbe244814e6f2b
+git -C ../unixnu checkout --detach 0f59c6709de4cab67de1e0dc5e69942ebda2d3d5
 git clone --no-checkout https://github.com/Logic-Studio/UniXNU-madrid.git ../madrid
-git -C ../madrid fetch origin 8819a879cafe04186fc8dd342baa2bff69c878ff
-git -C ../madrid checkout --detach 8819a879cafe04186fc8dd342baa2bff69c878ff
+git -C ../madrid fetch origin ccf33ec3aef8858c63e894fc33b666eb5ab76661
+git -C ../madrid checkout --detach ccf33ec3aef8858c63e894fc33b666eb5ab76661
 git clone --no-checkout https://github.com/Logic-Studio/UniXNU-sm8975-common.git ../soc
 git -C ../soc fetch origin 5176230be635d8ea5c54af475d7ab642c3f2717e
 git -C ../soc checkout --detach 5176230be635d8ea5c54af475d7ab642c3f2717e
