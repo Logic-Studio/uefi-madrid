@@ -55,7 +55,7 @@ CI 先用设备库验证 16 KiB 和 4 KiB CPU 配置、补丁摘要、五组 DTB
 
 ## 上游驱动与测试介质
 
-构建直接使用 [UniXNU main 的 RAM Disk 驱动](https://github.com/UniXNU/UniXNU/tree/main/package/UniXNUPkg/Driver/UniXNURamDiskDxe)，日志记录实际提交。保留上游邮箱优先和 /chosen 回退逻辑。QEMU 提供独立邮箱页，DXE 堆不扩大。测试先用上游 ramdisk.py 和 TianoCompress 往返校验 FAT12，再分别加载原始卷和 UNXNFAT1 压缩卷。压缩测试不给 /chosen 地址填充数据，避免误走回退路径。两个场景均检查菜单操作、画面和退出结果。BaseFdtLib 使用 Mu_Basecore 固定的 libfdt。驱动先读取 SEC 给出的入口 HOB，解析 /chosen 并发布只读块设备。MadridDxe 的调度依赖 gEfiBlockIoProtocolGuid。诊断应用 Probe 与此路径无关。
+构建直接使用 [UniXNU main 的 RAM Disk 驱动](https://github.com/UniXNU/UniXNU/tree/main/package/UniXNUPkg/Driver/UniXNURamDiskDxe)，日志记录实际提交。保留上游邮箱优先和 /chosen 回退逻辑。QEMU 提供独立邮箱页，DXE 堆不扩大。测试先用上游 ramdisk.py 和 TianoCompress 往返校验 FAT12，再分别加载原始卷和 UNXNFAT1 压缩卷。压缩测试不给 /chosen 地址填充数据，避免误走回退路径。两个场景均检查菜单操作、画面和退出结果。BaseFdtLib 使用 Mu_Basecore 固定的 libfdt。驱动从 SEC 交接取得 FDT，在邮箱无效时解析 /chosen 并发布只读块设备。MadridDxe 的调度依赖 gEfiBlockIoProtocolGuid。诊断应用 Probe 与此路径无关。
 
 构建只向临时 DTS 添加 64 位 chosen initrd 边界，指向 由 [fat.py](tools/fat.py) 创建的 1 MiB FAT12 卷，含双 FAT、长文件名和单个配置文件。SEC 根据编译时的完整 FDT 和数据 CRC32 检查一致性。E10 表示 FDT 或 GIC PCD 不匹配，E11 表示数据缺失或损坏，两者均在 DXE 前返回。CRC 仅用于测试。RAM 盘不含可执行负载，无真机交接。
 

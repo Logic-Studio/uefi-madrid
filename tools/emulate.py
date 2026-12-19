@@ -106,7 +106,7 @@ if __name__ == "__main__":
               [(255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255)]]
     main = (b"".join(c * 302 for c in colors) + b"\xa5" * 32) * 2624
     rear = b"".join((c * 596 + b"\xa5" * 176) * 244 for c in colors)
-    expected = ("MADRID:SEC\nMADRID:DXE\nMADRID:SM8975 HOB OK\n"
+    prefix = ("MADRID:SEC\nMADRID:DXE\nMADRID:SM8975 HOB OK\n"
                 f"MADRID:GOP 1208x2624 stride=1216 CRC32={zlib.crc32(main):08X}\n"
                 f"MADRID:GOP 596x976 stride=640 CRC32={zlib.crc32(rear):08X}\n"
                 "MADRID:ISOLATED\n"
@@ -123,7 +123,7 @@ if __name__ == "__main__":
                           rb"MADRID:03 BRK ESR=F2000020\n", output)
         if not probe or not 2 <= int(probe[1], 16) < 0x20000:
             raise SystemExit("virt platform diagnostics failed")
-        expected = expected.replace(b"MADRID:SM8975 HOB OK\n", b"MADRID:SM8975 HOB OK\n" + probe[0])
+        expected = prefix.replace(b"MADRID:SM8975 HOB OK\n", b"MADRID:SM8975 HOB OK\n" + probe[0])
         if not output.startswith(expected):
             raise SystemExit("platform or storage failed")
         menu = output[len(expected):]
