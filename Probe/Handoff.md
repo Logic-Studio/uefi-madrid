@@ -54,3 +54,31 @@ python3 tools/test_map.py -v
 主屏 DSI-1 先后观察到 DPMS Off 和 On。亮屏前后连接状态均为 enabled。亮屏期间，SurfaceFlinger 的主屏 LegacyFramebufferSurface 为 1208 × 2624、AB24、行距 1216 像素、三缓冲，20 段 System RAM 和显示 IOMMU 描述与固定的运行时证据相符。没有获取开机扫描地址。未采集屏幕内容。
 
 运行时 FDT 的 uefi_log_region@81ce4000 为 64 KiB 且带 no-map，而原厂 UEFI_Log 从同址开始、长度 256 KiB。仅比较两份描述，没有访问该物理内存或读取日志内容。/sys/firmware 未提供 EFI 表，/chosen 中未见 EFI 交接参数。实验只在 Android 下进行，未加载 EFI 或改变启动状态。
+
+## v0.3.8 硬件交接复核
+
+同一 OS4.0.36.0 设备的[新采样](hardware.json)与板级仓库 8819a879 的 runtime.json 交叉核对。Android 已正常启动。未请求重启，未加载自制 EFI。系统 RAM、内核保留区以及显示 IOMMU 描述均与上次一致。
+
+| 属性 | 上一次 | 本次 |
+| --- | --- | --- |
+| initrd 起点 | 0xd183a000 | 0xd183a000 |
+| 实际结束地址（不含） | 0xd77ff338 | 0xd77ff47c |
+| 按 4 KiB 对齐的末端 | 0xd7800000 | 0xd7800000 |
+| FDT 长度 | 1154871 | 1154871 |
+
+实际长度变化 324 字节。校验使用本次 /chosen 的值，检查对齐后的整个保留区间。大小与匿名区间相符仍不能证明 FDT 物理位置或 x0。
+
+两版 OTA 的 8 棵合并树与真机 stdout-path 均指向 /soc/geniqup@ac0000/serial@a9c000:115200n8，兼容串为 qcom,geni-debug-uart。/proc/iomem 中的串口范围为 [0xa9c000, 0xaa0000)。Android 启动参数选择 ttynull。没有访问 UART 寄存器、改变控制台或确认物理串口输出。当前内核日志未提供可验证的具名动态区间。
+
+### 主机检查
+
+在仓库根目录按 CI 固定的板级仓库版本运行。默认不调用 ADB。
+
+```sh
+python3 tools/bringup.py ../madrid
+python3 tools/test_bringup.py ../madrid -v
+```
+
+有两版解包目录时，可追加 --ota 和包含 31、36 的父目录。仅在明确指定 --collect 时，脚本通过已授权且唯一的 Madrid ADB transport 读取运行信息。输出限定字段，不保存原始 FDT、内核日志、命令行或设备标识符。新出现的具名候选只供复核，阻止沿用旧结论。
+
+Build/bringup.json 报告原厂、Android 与串口排除区间。区间可能重叠，不可累加或将补集视为可用 RAM。现有 12 个动态区加 fastrpc_far_region 仍未定位，物理分配许可为空。原厂入口状态、EFI 内存归属、启动扫描缓冲和返回 Android 后再次正常开机仍未验证。坚持保留原厂 XBL 和 UEFI。

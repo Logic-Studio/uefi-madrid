@@ -71,7 +71,7 @@ InstallRamGop (DISPLAY *D, UINT32 Width, UINT32 Height, UINT32 Stride)
   D->Info.HorizontalResolution = Width;
   D->Info.VerticalResolution   = Height;
   D->Info.PixelsPerScanLine    = Stride;
-  D->Info.PixelFormat          = PixelRedGreenBlueReserved8BitPerColor;
+  D->Info.PixelFormat          = PixelBlueGreenRedReserved8BitPerColor;
   D->Mode.MaxMode = 1;
   D->Mode.Info = &D->Info;
   D->Mode.SizeOfInfo = sizeof (D->Info);
@@ -285,7 +285,9 @@ CheckPlatform (VOID)
   return Syndrome == 0xF2000020;
 }
 
-BOOLEAN CheckRamDisk (VOID);
+BOOLEAN CheckRamDisk (EFI_HANDLE *Disk);
+BOOLEAN CheckVolume (EFI_HANDLE Disk);
+EFI_STATUS StartMenu (EFI_HANDLE Image, EFI_HANDLE Display);
 
 EFI_STATUS EFIAPI
 MadridEntry (EFI_HANDLE Image, EFI_SYSTEM_TABLE *Table)
@@ -313,9 +315,22 @@ MadridEntry (EFI_HANDLE Image, EFI_SYSTEM_TABLE *Table)
     } else {
       Log ("MADRID:ISOLATED\n");
       if (DrawStatus (Main, FALSE) && DrawStatus (Rear, TRUE) && Checksum (Main) == Main->Crc) {
-        if (CheckRamDisk ()) {
-          Log ("MADRID:05 UniXNURamDiskDxe 8x512 READONLY OK\n");
-          Log ("MADRID:HALT\n");
+        EFI_HANDLE Disk;
+        if (CheckRamDisk (&Disk)) {
+          Log ("MADRID:05 UniXNURamDiskDxe 2048x512 READONLY OK\n");
+          if (!CheckVolume (Disk)) {
+            Log ("MADRID:E06 VOLUME\n");
+          } else {
+            Log ("MADRID:06 DiskIo FAT12 unixnu.toml OK\n");
+            CHAR8 Marker[64];
+            AsciiSPrint (Marker, sizeof (Marker), "MADRID:FRAME %08x\n", (UINT32)Main->Mode.FrameBufferBase);
+            Log (Marker);
+            if (EFI_ERROR (StartMenu (Image, Main->Handle)) || Checksum (Rear) != Rear->Crc) {
+              Log ("MADRID:E07 MENU\n");
+            } else {
+              Log ("MADRID:07 MENU RETURN OK\nMADRID:HALT\n");
+            }
+          }
         } else {
           Log ("MADRID:E05 BLOCKIO\n");
         }
