@@ -1,5 +1,4 @@
 """Inspect the actual guest after DarwinEnter, without calling EFI services."""
-from pathlib import Path
 import struct
 from board import ROOT, require
 from payload import SEED, VA
@@ -38,7 +37,7 @@ def validate(ram):
         start = source.index(tag) + len(tag)
         if count == 16:
             disk, nbytes = struct.unpack_from("<QQ", tree, start)
-            require(disk == (address + length + 16383) & -16384 and nbytes == len(SEED)
+            require(disk == ((address + length + 16383) & -16384) and nbytes == len(SEED)
                     and top == disk + nbytes <= pa + size, "initrd placement")
             require(read(disk, nbytes) == SEED, "initrd data")
         elif count == 256:
@@ -55,7 +54,8 @@ def validate(ram):
         else:
             buf, length_in, kind, state, _ = struct.unpack_from("<QQIIQ", tree, start + 32)
             print(f"EFI initrd source={buf:#x} type={kind} state={state:#x}")
-            require(length_in == len(SEED) and state & 3 == 3 and kind != 0xffffffff,
+            require(length_in == len(SEED) and state & 3 == 3 and kind == 4 and
+                    buf >= pa + size and buf + length_in <= 0x70000000,
                     "final EFI map did not identify initrd")
         tree[start:start+count] = bytes(count)
     require(tree == source and b"iPhone17,1" in tree and b"xiaomi,madrid" in tree, "ADT drift")

@@ -1,6 +1,6 @@
 # uefi-madrid · v0.4.1 · DarwinBoot & Boot Payload
 
-面向 Xiaomi 18 Pro Max（madrid，SM8975 Art / ArtP）的 [Mu-Silicium](https://github.com/Project-Silicium/Mu-Silicium/tree/08427148f2f344615b0106922aefdfaea6f1269c) 最小 AArch64 平台。延续 [UniXNU-madrid 的 iOS 27.0.1 配置](https://github.com/Logic-Studio/UniXNU-madrid/tree/9d746558bf3ba2dc77f786d892fc4d1b5010bf47)。v0.3.7 在 QEMU 中从只读 FAT12 卷加载配置，运行上游 UniXNU 图形菜单和 Madrid 诊断插件。
+面向 Xiaomi 18 Pro Max（madrid，SM8975 Art / ArtP）的 [Mu-Silicium](https://github.com/Project-Silicium/Mu-Silicium/tree/08427148f2f344615b0106922aefdfaea6f1269c) 最小 AArch64 平台。延续 [UniXNU-madrid 的 iOS 27.0.1 配置](https://github.com/Logic-Studio/UniXNU-madrid/tree/d8f4130b0678530ab16a5d9f0a36e2c7e296d7f3)。v0.3.7 在 QEMU 中从只读 FAT12 卷加载配置，运行上游 UniXNU 图形菜单和 Madrid 诊断插件。
 
 **仅限主机离线验证。禁止在手机上启动或刷入此 FD。** 物理内存、入口状态和原厂引导链尚未确认。只在临时目录生成无签名的 Android v4 测试镜像。BootShim 专用于 QEMU，未提供真机 BDS、变量存储、分区驱动或重启流程。不得改动任何系统分区、槽位或 `persist`。
 
@@ -10,7 +10,7 @@
 
 1. 构建使用 UniXNU 选定的 [DarwinBoot](https://github.com/UniXNU/DarwinBoot) 原始 INF、C 和汇编，通过 APRIORI 从固件卷加载，注册 UniXNU loader v2。菜单第三项通过原生 xnu 类型请求加载 KERNEL、KERNEL.ADT 和 INITRD。
 2. [payload.py](tools/payload.py) 用 Madrid 板级树、手机 profile 和模拟 RAM 生成 ADT。KERNEL 是自制的 arm64e Mach-O MH_EXECUTE 入口测试程序。它不包含 Apple 内核，不能验证 PAC、iOS 27 驱动或 XNU ABI 兼容性。
-3. [boot_v4.py](tools/boot_v4.py) 调用上游 bootimg.build 与 Mu mkbootimg，检查内嵌压缩卷、空 ramdisk 字段、4 KiB 空签名槽、追加 DTB 和 8 个损坏样本。主机模拟 Android 加载器的解包步骤，QEMU 执行解包所得的 [BootShim](tools/BootShim.S)，由它复制 FD 并设置邮箱。另一组实验通过 /chosen 直接提供 FAT12。
+3. [boot_v4.py](tools/boot_v4.py) 调用上游 bootimg.build 与 Mu mkbootimg，检查内嵌压缩卷、空 ramdisk 字段、4 KiB 空签名槽、追加 DTB 和 8 个损坏样本。另对 UNXNFAT1 的块大小、块数、偏移和长度分别注入错误，要求拒绝且保留先前的有效解压结果。主机模拟 Android 加载器的解包步骤，QEMU 执行解包所得的 [BootShim](tools/BootShim.S)，由它复制 FD 并设置邮箱。另一组实验通过 /chosen 直接提供 FAT12。
 4. [entry.S](tools/entry.S) 在 DarwinEnter 跳转后记录 x0、PC、CurrentEL 和 SCTLR，向虚拟 PL011 输出 ENTRY41 后等待。宿主通过 [handoff.py](tools/handoff.py) 检查寄存器、boot_args、GOP、ADT、最终 EFI 内存图对应的输入记录和窗口外空闲范围、RAM Disk 内容及边界。测试只接受当前上游 BootArgs.h 的布局。
 
 ## v0.4.0 框架回归
@@ -23,13 +23,13 @@ CI 先用设备库验证 16 KiB 和 4 KiB CPU 配置、补丁摘要、五组 DTB
 
 ## 从设备树到 DXE
 
-1. [board.py](tools/board.py) 核对 Madrid 运行时证据与 SM8975 公共设备树的固定提交，编译 Madrid DTS。检查板号、8 个 CPU 的 MPIDR、仅 CPU0 启用、PSCI SMC、19.2 MHz、三单元 GICv3、中断控制器以外的 SoC 直连节点禁用和双屏尺寸。逐项对照 [OTA 保留区证据](https://github.com/Logic-Studio/UniXNU-madrid/blob/9d746558bf3ba2dc77f786d892fc4d1b5010bf47/evidence/memory-map.json)，生成构建专用的 `MadridData.h`。64 个固定区间只作排除依据。12 个动态区和无地址的 fastrpc_far_region 仍未解析。原厂占位 memory 节点不作为 DRAM。
-2. [ArtPkg](Silicon/Qualcomm/ArtPkg) 提供 GICD / GICR PCD、入口检查与板级 HOB 定义。Mu-Silicium SEC 使用 [Madrid 内存映射](Platforms/Xiaomi/madridPkg/Library/MemoryMapLib/MemoryMap.c) 建立虚拟机页表。平台库核对 FDT 的整份 CRC32 和两项 GIC PCD，发布 FV、板级数据和 FDT 地址。后者采用 [UniXNURamDiskDxe 读取的入口 HOB](https://github.com/UniXNU/UniXNU/blob/0f59c6709de4cab67de1e0dc5e69942ebda2d3d5/package/UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.c) 的 GUID 和 UINT64 布局。QEMU 入口通过 x0 传入模拟 DTB，SEC 暂存于日志页末尾。仅接受指定模拟槽，其他地址报告 E09。手机入口寄存器仍未知。
+1. [board.py](tools/board.py) 核对 Madrid 运行时证据与 SM8975 公共设备树的固定提交，编译 Madrid DTS。检查板号、8 个 CPU 的 MPIDR、仅 CPU0 启用、PSCI SMC、19.2 MHz、三单元 GICv3、中断控制器以外的 SoC 直连节点禁用和双屏尺寸。逐项对照 [OTA 保留区证据](https://github.com/Logic-Studio/UniXNU-madrid/blob/d8f4130b0678530ab16a5d9f0a36e2c7e296d7f3/evidence/memory-map.json)，生成构建专用的 `MadridData.h`。64 个固定区间只作排除依据。12 个动态区和无地址的 fastrpc_far_region 仍未解析。原厂占位 memory 节点不作为 DRAM。
+2. [ArtPkg](Silicon/Qualcomm/ArtPkg) 提供 GICD / GICR 模拟 PCD、入口检查与板级 HOB 定义。Mu-Silicium SEC 使用 [Madrid 内存映射](Platforms/Xiaomi/madridPkg/Library/MemoryMapLib/MemoryMap.c) 建立虚拟机页表。平台库核对 FDT 的整份 CRC32 和两项 GIC PCD，发布 FV、板级数据和 FDT 地址。后者采用 [UniXNURamDiskDxe 读取的入口 HOB](https://github.com/UniXNU/UniXNU/blob/0f59c6709de4cab67de1e0dc5e69942ebda2d3d5/package/UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.c) 的 GUID 和 UINT64 布局。QEMU 入口通过 x0 传入模拟 DTB，SEC 暂存于日志页末尾。仅接受指定模拟槽，其他地址报告 E09。手机入口寄存器仍未知。
 3. SEC 解压内层固件卷并进入 Microsoft Mu DXE Core。[MadridDxe](Platforms/Xiaomi/madridPkg/Drivers/MadridDxe/Madrid.c) 复核两个 HOB、64 个区间顺序和 FDT 魔数。它从 Boot Services 分配两个独立帧缓冲，分别注册 GOP 句柄。通过各自的句柄查询协议并绘制四色条，逐条读回边缘像素。背屏测试图案顺时针旋转 90°，GOP 本身保持原生坐标。两块物理面板均未访问。
 
 ## Art v2 与双屏验证
 
-[运行时记录](https://github.com/Logic-Studio/UniXNU-madrid/blob/9d746558bf3ba2dc77f786d892fc4d1b5010bf47/docs/runtime.md)来自一台 OS4.0.36.0 样机。平台私有 HOB v2 包含 SoC ID 707、GPU 0x44051401、八核 MIDR、20 段 Android System RAM 及双屏行距。构建时用上游证据工具离线核对 12 个动态区间假设。MemoryMapLib 只编译由 virt 配置生成的映射，并检查页对齐、长度、重叠和越界。模拟区间与 Android 内存、固定保留区、内核保留区或动态候选地址冲突时拒绝构建。动态区地址不会写入固件。
+[运行时记录](https://github.com/Logic-Studio/UniXNU-madrid/blob/d8f4130b0678530ab16a5d9f0a36e2c7e296d7f3/docs/runtime.md)来自一台 OS4.0.36.0 样机。平台私有 HOB v2 包含 SoC ID 707、GPU 0x44051401、八核 MIDR、20 段 Android System RAM 及双屏行距。构建时用上游证据工具离线核对 12 个动态区间假设。MemoryMapLib 只编译由 virt 配置生成的映射，并检查页对齐、长度、重叠和越界。模拟区间与 Android 内存、固定保留区、内核保留区或动态候选地址冲突时拒绝构建。动态区地址不会写入固件。
 
 | RAM GOP | 原生尺寸 | 每行像素 | 每行填充 | 图案 |
 | --- | --- | --- | --- | --- |
@@ -79,8 +79,8 @@ git clone --no-checkout https://github.com/UniXNU/UniXNU.git ../unixnu
 git -C ../unixnu checkout main
 git -C ../unixnu submodule update --init --depth 1 -- drivers/DarwinBoot
 git clone --no-checkout https://github.com/Logic-Studio/UniXNU-madrid.git ../madrid
-git -C ../madrid fetch origin 9d746558bf3ba2dc77f786d892fc4d1b5010bf47
-git -C ../madrid checkout --detach 9d746558bf3ba2dc77f786d892fc4d1b5010bf47
+git -C ../madrid fetch origin d8f4130b0678530ab16a5d9f0a36e2c7e296d7f3
+git -C ../madrid checkout --detach d8f4130b0678530ab16a5d9f0a36e2c7e296d7f3
 git clone --no-checkout https://github.com/Logic-Studio/UniXNU-sm8975-common.git ../soc
 git -C ../soc fetch origin 5176230be635d8ea5c54af475d7ab642c3f2717e
 git -C ../soc checkout --detach 5176230be635d8ea5c54af475d7ab642c3f2717e

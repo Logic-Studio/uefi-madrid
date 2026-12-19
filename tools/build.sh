@@ -28,6 +28,8 @@ done
 make -C "$EDK_TOOLS_PATH/Source/C" -j4 GenFw GenFv GenFfs GenSec LzmaCompress GenCrc32 TianoCompress VfrCompile > Conf/host.log
 PYTHONPATH="$unixnu/scripts" python3 -B - <<'PY'
 from pathlib import Path
+import struct
+import tempfile
 from unixnu import ramdisk
 raw, packed, decoded = (Path("Build") / x for x in ("fixture.bin", "fixture.unxn", "decoded.bin"))
 ramdisk.encode(raw, packed)
@@ -35,6 +37,20 @@ ramdisk.decode(packed, decoded)
 if decoded.read_bytes() != raw.read_bytes() or packed.stat().st_size > 0x100000:
     raise SystemExit("invalid upstream FAT transport")
 print("UNXNFAT1 round trip:", packed.stat().st_size, "bytes")
+with tempfile.TemporaryDirectory() as tmp:
+    damaged = Path(tmp) / "bad.unxn"
+    for offset, value in ((16, 0), (20, 0xffffffff), (24, 0), (28, 0xffffffff)):
+        data = bytearray(packed.read_bytes())
+        struct.pack_into("<I", data, offset, value)
+        damaged.write_bytes(data)
+        try:
+            ramdisk.decode(damaged, decoded)
+        except ValueError:
+            if decoded.read_bytes() != raw.read_bytes():
+                raise SystemExit("invalid payload replaced the prior decode")
+            continue
+        raise SystemExit(f"accepted damaged UNXNFAT1 field at {offset}")
+print("Rejected 4 invalid UNXNFAT1 chunk layouts")
 PY
 build -p Platforms/Xiaomi/madridPkg/madrid.dsc -a AARCH64 -b RELEASE -t CLANGPDB -n 4 \
   -D FD_BASE=0x41000000 -D FD_SIZE=0x200000 -D FD_BLOCKS=512 > Conf/build.log 2>&1 || {

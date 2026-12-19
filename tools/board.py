@@ -53,7 +53,7 @@ def map_header(regions, exclusions):
 
 
 def generate(board, soc, upstream):
-    checked_repo(board, "9d746558bf3ba2dc77f786d892fc4d1b5010bf47")
+    checked_repo(board, "d8f4130b0678530ab16a5d9f0a36e2c7e296d7f3")
     checked_repo(soc, "5176230be635d8ea5c54af475d7ab642c3f2717e")
     sys.path.insert(0, str(board / "tools"))
     import runtime
@@ -131,7 +131,10 @@ def generate(board, soc, upstream):
     require(CONFIG["validation"]["device_boot"] is False, "simulation only")
     require(all(b <= 0x40ff0000 or a >= 0x40ff2000 for a, b in excluded),
             "loader collision")
-    layout = map_header(CONFIG["virt_regions"], excluded)
+    # MMU-off QEMU receiver report and v4 staging, outside the EFI allocator.
+    layout = map_header(CONFIG["virt_regions"], excluded + [(0x41700000, 0x41c00000)])
+    require(all(b <= 0x41700000 or a >= 0x41c00000 for a, b in excluded),
+            "guest receiver or v4 staging collision")
     # Separate QEMU-only ABI page. Never include it in phone RAM or the DXE heap.
     mailbox = CONFIG["validation"]["mailbox"]
     require(0x70000000 <= mailbox < 0x40000000 + CONFIG["validation"]["ram_mib"] * 2**20

@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import zlib
 from unixnu import bootimg
 
-mu, board, fd = map(lambda x: Path(x).resolve(), sys.argv[1:])
+mu, board, fd = (Path(x).resolve() for x in sys.argv[1:])
 cfg = tomllib.loads((board / "board.toml").read_text())
 cfg["firmware"] = {"config": "madrid"}
 with tempfile.TemporaryDirectory() as tmp:
@@ -38,7 +38,7 @@ with tempfile.TemporaryDirectory() as tmp:
             raise ValueError("v4 size, signature slot or ramdisk mismatch")
         gzip = zlib.decompressobj(31)
         body = gzip.decompress(image[4096:4096+size], 0x400000)
-        if (not gzip.eof or gzip.unused_data != tree or len(body) < pos or
+        if (len(body) > 0x400000 or not gzip.eof or gzip.unused_data != tree or len(body) < pos or
                 body[report["shim_bytes"]:pos] != fd.read_bytes() or
                 struct.unpack_from("<Q", body, 16)[0] != len(body) or
                 body[pos:] != packed.ljust((len(packed)+4095) & -4096, b"\0")):
