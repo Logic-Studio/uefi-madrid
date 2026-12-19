@@ -10,7 +10,7 @@ from board import CONFIG, ROOT, checked_repo, require
 from stock import SUMMARY, exclusions
 
 SAMPLE = ROOT / "Probe/hardware.json"
-PIN = "ccf33ec3aef8858c63e894fc33b666eb5ab76661"
+PIN = "69c1789725acb69e108f1cb75aeb129870e88a84"
 
 
 def uart(tree):
