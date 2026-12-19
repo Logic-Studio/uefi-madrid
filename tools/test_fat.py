@@ -41,8 +41,9 @@ class MenuDisk(unittest.TestCase):
         self.assertEqual(raw, fat.CONFIG.read_bytes())
         config = tomllib.loads(raw.decode())
         self.assertEqual(config["boot"], {"timeout": -1, "default": "madrid-tools"})
-        self.assertEqual([(e["id"], e["type"], e["action"]) for e in config["entry"]],
-                         [("madrid-tools", "action", "tools"), ("exit", "action", "exit")])
+        self.assertEqual([(e["id"], e["type"], e.get("action")) for e in config["entry"]],
+                         [("madrid-tools", "action", "tools"), ("exit", "action", "exit"),
+                          ("darwin", "xnu", None)])
 
 
 if __name__ == "__main__":

@@ -62,13 +62,13 @@ def verify(data):
     expanded = lzma.decompress(guided[start:], format=lzma.FORMAT_ALONE)
     nested = section(records(expanded, 0, 4, 4), 0x17)[4:]
     verify_inner(nested)
-    print(f"AArch64 SEC + DXE Core + UniXNURamDiskDxe + DiskIo + English + FAT + UniXNU + MadridDxe, {len(data)} bytes, SHA256 {hashlib.sha256(data).hexdigest()}")
+    print(f"AArch64 SEC + DXE Core + UniXNURamDiskDxe + DiskIo + English + FAT + DarwinBoot + UniXNU + MadridDxe, {len(data)} bytes, SHA256 {hashlib.sha256(data).hexdigest()}")
     return nested
 
 
 def verify_inner(nested):
     order = (2, "FC510EE7-FFDC-11D4-BD41-0080C73C8881")
-    storage = ["CD3BAFB6-50FB-4FE8-8E4E-AB74D2C1A600",
+    storage = ["1B64AF87-8415-4B57-9B16-680D70913B9F", "CD3BAFB6-50FB-4FE8-8E4E-AB74D2C1A600",
                "6B38F7B4-AD98-40E9-9093-ACA2B5A253C4",
                "961578FE-B6B7-44C3-AF35-6BC705CD2B1F"]
     inner = volume(nested, {

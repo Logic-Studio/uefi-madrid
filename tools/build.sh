@@ -10,14 +10,15 @@ fdt="$mu/Mu_Basecore/MdePkg/Library/BaseFdtLib/libfdt"
 test "$(git -C "$fdt" rev-parse HEAD)" = cfff805481bdea27f900c32698171286542b8d3c
 git -C "$fdt" diff --quiet HEAD -- libfdt
 cd "$(dirname "$0")/.."
-python3 -B tools/board.py "$board" "$soc"
+export PATH="/usr/lib/llvm-18/bin:$PATH"
+python3 -B tools/board.py "$board" "$soc" "$unixnu"
 core="$mu/Mu_Basecore"
 test "$(git -C "$mu" rev-parse HEAD)" = 08427148f2f344615b0106922aefdfaea6f1269c
 test "$(git -C "$core" rev-parse HEAD)" = b4c49a7fbd6172980d61960cb5a8eea5832b1fae
 export WORKSPACE="$PWD" CONF_PATH="$PWD/Conf" PYTHON_COMMAND=python3
 export CLANG_BIN=/usr/lib/llvm-18/bin/
 mkdir -p Conf
-export PACKAGES_PATH="$PWD/Platforms/Xiaomi:$PWD/Silicon/Qualcomm:$mu/Silicon/Silicium:$core:$unixnu/package"
+export PACKAGES_PATH="$PWD/Platforms/Xiaomi:$PWD/Silicon/Qualcomm:$mu/Silicon/Silicium:$core:$unixnu/package:$unixnu/drivers/DarwinBoot"
 export EDK_TOOLS_PATH="$core/BaseTools"
 export PATH="$EDK_TOOLS_PATH/BinWrappers/PosixLike:$EDK_TOOLS_PATH/Source/C/bin:$CLANG_BIN:$PATH"
 export SOURCE_DATE_EPOCH=1797120000
@@ -44,4 +45,5 @@ build -p Platforms/Xiaomi/madridPkg/madrid.dsc -a AARCH64 -b RELEASE -t CLANGPDB
 fd=Build/Madrid/RELEASE_CLANGPDB/FV/SILICIUM_UEFI.fd
 test "$(stat -c %s "$fd")" = 2097152
 python3 tools/verify.py
+PYTHONPATH="$unixnu/scripts" python3 -B tools/boot_v4.py "$mu" "$board" "$fd"
 tail -12 Conf/build.log

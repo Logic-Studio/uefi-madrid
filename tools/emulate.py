@@ -102,7 +102,7 @@ if __name__ == "__main__":
         if run(True, altered=damaged) != b"MADRID:SEC\nMADRID:E11 INITRD\n":
             raise SystemExit("altered initrd accepted")
     print("Corrupt test initrd: SEC only")
-    colors = [bytes((r, g, b, 0)) for r, g, b in
+    colors = [bytes((b, g, r, 0)) for r, g, b in
               [(255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255)]]
     main = (b"".join(c * 302 for c in colors) + b"\xa5" * 32) * 2624
     rear = b"".join((c * 596 + b"\xa5" * 176) * 244 for c in colors)
@@ -128,7 +128,7 @@ if __name__ == "__main__":
             raise SystemExit("platform or storage failed")
         menu = output[len(expected):]
         for marker in (rb"UNIXNU: config: loaded \EFI\UniXNU\unixnu.toml",
-                       b"config: 2 entries", b"UNIXNU: ui: graphics 1208x2624", b"portrait layout", b"default 0 'madrid-tools'",
+                       b"config: 3 entries", b"UNIXNU: ui: graphics 1208x2624", b"portrait layout", b"default 0 'madrid-tools'",
                        b"input yes", b"menu: key 1, booting 0", b"default 0 'back'",
                        b"menu: enter, booting 1",
                        b"MADRID:TOOL PRIMARY OK", b"menu: key 1, booting 0",

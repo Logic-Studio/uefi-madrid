@@ -84,7 +84,7 @@
 
 [PcdsFixedAtBuild]
   gArmTokenSpaceGuid.PcdSystemMemoryBase|0x40000000
-  gArmTokenSpaceGuid.PcdSystemMemorySize|0x10000000
+  gArmTokenSpaceGuid.PcdSystemMemorySize|0x30000000
   gArmPlatformTokenSpaceGuid.PcdCPUCoresStackBase|0x41200000
   gArmPlatformTokenSpaceGuid.PcdCPUCorePrimaryStackSize|0x40000
   gEfiMdePkgTokenSpaceGuid.PcdDebugPropertyMask|0
@@ -95,6 +95,7 @@
   MdeModulePkg/Universal/Disk/UnicodeCollation/EnglishDxe/EnglishDxe.inf
   MdeModulePkg/Universal/Disk/DiskIoDxe/DiskIoDxe.inf
   FatPkg/EnhancedFatDxe/Fat.inf
+  DarwinBootPkg/Driver/DarwinBoot.inf
   UniXNUPkg/Application/UniXNU/UniXNU.inf
   SiliciumPkg/Sec/Sec.inf {
     <LibraryClasses>

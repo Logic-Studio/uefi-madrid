@@ -1,4 +1,4 @@
-"""Deterministic 1 MiB FAT12 superfloppy. No partition table or executable."""
+"""Deterministic 1 MiB FAT12 superfloppy. Synthetic ARM64 handoff files only."""
 from pathlib import Path
 import struct
 import tomllib
@@ -18,10 +18,10 @@ def long_name(alias):
     return struct.pack("<B10sBBB12sH4s", 0x41, text[:10], 15, 0, checksum, text[10:22], 0, text[22:])
 
 
-def build():
+def build(files=()):
     data = CONFIG.read_bytes()
     cfg = tomllib.loads(data.decode())
-    if len(data) > 512 or [e["action"] for e in cfg["entry"]] != ["tools", "exit"]:
+    if len(data) > 512 or [e.get("action") for e in cfg["entry"]] != ["tools", "exit", None]:
         raise ValueError("review lab menu")
     buf = bytearray(1 << 20)
     struct.pack_into("<3s8sHBHBHHBHHHII", buf, 0, b"\xeb\x3c\x90", b"MADRID  ",
@@ -39,4 +39,21 @@ def build():
         (17, data),
     ):
         buf[sector*512:sector*512+len(content)] = content
+    cluster = 5
+    for index, (name, content) in enumerate(files, start=1):
+        count = (len(content) + 511) // 512
+        if not count or index >= 31 or cluster + count > 2034 or len(name) > 11:
+            raise ValueError("invalid lab file")
+        offset = 13 * 512 + 32 * index
+        buf[offset:offset+32] = entry(name, cluster, len(content))
+        start = (13 + cluster) * 512
+        buf[start:start+len(content)] = content
+        for n in range(cluster, cluster + count):
+            link = n + 1 if n + 1 < cluster + count else 0xfff
+            shift = 4 * (n % 2)
+            for sector in (1, 7):
+                pos = sector * 512 + 3 * n // 2
+                word, = struct.unpack_from("<H", buf, pos)
+                struct.pack_into("<H", buf, pos, (word & ~(0xfff << shift)) | (link << shift))
+        cluster += count
     return bytes(buf)

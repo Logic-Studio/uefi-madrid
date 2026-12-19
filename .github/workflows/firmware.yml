@@ -47,6 +47,9 @@ jobs:
           ref: main
           path: unixnu
           persist-credentials: false
+      - name: Fetch the DarwinBoot revision selected by UniXNU
+        working-directory: unixnu
+        run: git submodule update --init --depth 1 -- drivers/DarwinBoot
       - name: Host prerequisites
         run: |
           sudo apt-get update -qq
