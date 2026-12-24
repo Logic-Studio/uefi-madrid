@@ -11,7 +11,9 @@ STATIC EFI_MEMORY_REGION_DESCRIPTOR mMap[] = {
   {"Madrid_Fdt", MAP_Madrid_Fdt, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
   {"EarlyLog", MAP_EarlyLog, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
   {"TestInitrd", MAP_TestInitrd, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
-  {"DXE_Heap", MAP_DXE_Heap, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK}
+  {"PackedInitrd", MAP_PackedInitrd, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
+  {"DXE_Heap", MAP_DXE_Heap, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"VirtMailbox", MAP_VirtMailbox, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK}
 };
 
 VOID

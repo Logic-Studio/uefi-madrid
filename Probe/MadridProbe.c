@@ -4,38 +4,31 @@
 
 static EFI_GUID Graphics = EFI_GRAPHICS_OUTPUT_PROTOCOL_GUID;
 static UINT64 Map[16384];
-static CHAR16 Line[80];
+// Read by the host emulator before unloading the image. No console, variable
+// services, serial I/O or physical output. A zero signature means no snapshot.
+typedef struct {
+  UINT64 Signature;
+  UINT64 Stride;
+  UINT64 Format;
+  UINT64 Base;
+  UINT64 Bytes;
+  UINT64 LargestPages;
+  UINT64 DescriptorCount;
+} MADRID_OBSERVATION;
 
-static EFI_STATUS
-Report (EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL *Out, CONST CHAR16 *Name, UINT64 Value)
-{
-  UINTN I = 0;
-  while (Name[I] && I < ARRAY_SIZE (Line) - 22) {
-    Line[I] = Name[I];
-    ++I;
-  }
-  Line[I++] = '=';
-  Line[I++] = '0';
-  Line[I++] = 'x';
-  for (INTN Shift = 60; Shift >= 0; Shift -= 4) {
-    Line[I++] = L"0123456789abcdef"[(Value >> Shift) & 15];
-  }
-  Line[I++] = '\r';
-  Line[I++] = '\n';
-  Line[I] = 0;
-  return Out->OutputString (Out, Line);
-}
+__declspec(dllexport) volatile MADRID_OBSERVATION MadridObservation;
 
 EFI_STATUS EFIAPI
 EfiMain (EFI_HANDLE Image, EFI_SYSTEM_TABLE *St)
 {
-  if (!St || St->Hdr.Signature != EFI_SYSTEM_TABLE_SIGNATURE ||
-      !St->BootServices || !St->ConOut || !St->ConOut->OutputString) {
+  MadridObservation.Signature = 0;
+  if (!Image || !St || St->Hdr.Signature != EFI_SYSTEM_TABLE_SIGNATURE ||
+      St->Hdr.HeaderSize < sizeof (*St) || !St->BootServices) {
     return EFI_UNSUPPORTED;
   }
   EFI_BOOT_SERVICES *Bs = St->BootServices;
   if (Bs->Hdr.Signature != EFI_BOOT_SERVICES_SIGNATURE ||
-      !Bs->GetMemoryMap || !Bs->HandleProtocol || !St->ConsoleOutHandle) {
+      Bs->Hdr.HeaderSize < sizeof (*Bs) || !Bs->GetMemoryMap || !Bs->HandleProtocol || !St->ConsoleOutHandle) {
     return EFI_UNSUPPORTED;
   }
 
@@ -45,6 +38,7 @@ EfiMain (EFI_HANDLE Image, EFI_SYSTEM_TABLE *St)
     return Status;
   }
   if (!Gop || !Gop->Mode || !Gop->Mode->Info ||
+      Gop->Mode->Mode >= Gop->Mode->MaxMode ||
       Gop->Mode->SizeOfInfo < sizeof (EFI_GRAPHICS_OUTPUT_MODE_INFORMATION)) {
     return EFI_NOT_READY;
   }
@@ -83,6 +77,15 @@ EfiMain (EFI_HANDLE Image, EFI_SYSTEM_TABLE *St)
       return EFI_COMPROMISED_DATA;
     }
     UINT64 Limit = Start + (D->NumberOfPages << 12);
+    // The firmware may return unsorted descriptors. Reject ambiguous intervals
+    // before reporting any conventional pages, even outside the display.
+    for (UINTN Other = 0; Other < Offset; Other += Step) {
+      EFI_MEMORY_DESCRIPTOR *Prev = (VOID *)((UINT8 *)Map + Other);
+      if (Start < Prev->PhysicalStart + (Prev->NumberOfPages << 12) &&
+          Prev->PhysicalStart < Limit) {
+        return EFI_COMPROMISED_DATA;
+      }
+    }
     if (Base < Limit && Start < End) {
       if (Start > Base || Limit < End || (D->Attribute & EFI_MEMORY_RUNTIME) ||
           (D->Type != EfiReservedMemoryType && D->Type != EfiMemoryMappedIO)) {
@@ -102,20 +105,12 @@ EfiMain (EFI_HANDLE Image, EFI_SYSTEM_TABLE *St)
     return EFI_NOT_FOUND;
   }
 
-  EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL *Out = St->ConOut;
-  static CONST CHAR16 *CONST Names[] = {
-    L"Madrid 0.2.5 LAB 1208x2624 stride pixels", L"GOP format", L"GOP base",
-    L"GOP bytes", L"Largest conventional pages"
-  };
-  UINT64 Values[] = {
-    Info->PixelsPerScanLine, Info->PixelFormat, Mode->FrameBufferBase,
-    Mode->FrameBufferSize, Largest
-  };
-  for (UINTN I = 0; I < ARRAY_SIZE (Names); ++I) {
-    Status = Report (Out, Names[I], Values[I]);
-    if (EFI_ERROR (Status)) {
-      return Status;
-    }
-  }
+  MadridObservation.Stride = Info->PixelsPerScanLine;
+  MadridObservation.Format = Info->PixelFormat;
+  MadridObservation.Base = Base;
+  MadridObservation.Bytes = Mode->FrameBufferSize;
+  MadridObservation.LargestPages = Largest;
+  MadridObservation.DescriptorCount = Size / Step;
+  MadridObservation.Signature = SIGNATURE_32 ('M', 'D', '3', '8');
   return EFI_SUCCESS;
 }
