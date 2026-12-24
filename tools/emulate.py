@@ -32,11 +32,14 @@ if __name__ == "__main__":
     if run(True, False) != b"MADRID:SEC\n":
         raise SystemExit("missing DTB must stop before DXE")
     print("Missing FDT control: SEC only")
-    bars = [0xff0000, 0x00ff00, 0x0000ff, 0xffffff]
-    scanline = b"".join(color.to_bytes(4, "little") * (1208 // 4) for color in bars)
-    crc = zlib.crc32(scanline * 2624)
-    expected = (f"MADRID:SEC\nMADRID:DXE\nMADRID:SM8975 HOB OK\n"
-                f"MADRID:GOP 1208x2624 CRC32={crc:08X}\nMADRID:HALT\n").encode()
+    colors = [bytes((r, g, b, 0)) for r, g, b in
+              [(255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255)]]
+    main = (b"".join(c * 302 for c in colors) + b"\xa5" * 32) * 2624
+    rear = b"".join((c * 596 + b"\xa5" * 176) * 244 for c in colors)
+    expected = ("MADRID:SEC\nMADRID:DXE\nMADRID:SM8975 HOB OK\n"
+                f"MADRID:GOP 1208x2624 stride=1216 CRC32={zlib.crc32(main):08X}\n"
+                f"MADRID:GOP 596x976 stride=640 CRC32={zlib.crc32(rear):08X}\n"
+                "MADRID:ISOLATED\nMADRID:HALT\n").encode()
     output = run(True)
     print(output[:4096].decode("ascii", errors="replace"))
     # PrintLib.AsciiSPrint expands LF into CRLF, direct SerialPortWrite does not.
