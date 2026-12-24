@@ -1,0 +1,19 @@
+{
+  "build": "OS4.0.36.0.XEOCNXM",
+  "soc_id": 707,
+  "chip_family": "0xaa",
+  "platform_version": 65536,
+  "log_no_map": [
+    "0x81ce4000",
+    "0x81cf4000"
+  ],
+  "primary": {
+    "width": 1208,
+    "height": 2624,
+    "stride_pixels": 1216,
+    "pitch_bytes": 4864,
+    "fourcc": "AB24",
+    "buffers": 3,
+    "rotation": 0
+  }
+}
