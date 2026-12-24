@@ -18,6 +18,7 @@
   PcdLib
   HobLib
   BaseLib
+  SerialPortLib
 
 [Guids]
   gArtBoardInfoGuid

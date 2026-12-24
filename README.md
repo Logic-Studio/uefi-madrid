@@ -1,4 +1,4 @@
-# uefi-madrid · v0.1.1
+# uefi-madrid · v0.2.0 离线候选
 
 面向 Xiaomi 18 Pro Max（madrid，SM8975 Art / ArtP）的 [Mu-Silicium](https://github.com/Project-Silicium/Mu-Silicium/tree/08427148f2f344615b0106922aefdfaea6f1269c) 最小 AArch64 平台。延续 [UniXNU-madrid 的 iOS 27.0.1 配置](https://github.com/Logic-Studio/UniXNU-madrid/tree/42203074cf8c635c983570377d4f472b1817f655)。本阶段的验收终点是 QEMU 中的 Madrid DXE 自检。
 
@@ -20,6 +20,17 @@
 | 背屏 | 596 × 976 | 640 | 176 字节 | 横条 |
 
 模拟 AB24 的 RGB 字节顺序，GOP 第四字节保留为零。宿主独立生成预期图案，按行加入 0xA5 填充并核对整帧 CRC32。绘制背屏后复核主屏校验值。实测行距来自 Android 合成缓冲，尚未确认启动扫描缓冲。
+
+## 启动诊断与交接验证
+
+当前完成 v0.2.0 的主机验证部分。真机首启仍待验证。模拟器启动顺序如下。
+
+1. SEC 和 DXE 向同一 1024 字节内存环写入串口记录。阶段 01 对照交接前缀，并在独立缓冲中测试回绕。日志只存在于本次虚拟机内存。
+2. [VirtProbe.S](Platforms/Xiaomi/madridPkg/Drivers/MadridDxe/VirtProbe.S) 检查虚拟计数器频率非零且计数递增，查询 QEMU 的 PSCI_VERSION（HVC）。DXE 只读两个 PIDR2 确认模拟 GICv3。Madrid 运行树描述的是 SMC。这里没有设置中断路由、启动次核或编程手机计时器。
+3. 阶段 03 暂存 EL1 向量基址和中断掩码，执行一次受控 BRK。仅恢复本测试指令产生的断点，核对 ESR 为 F2000020，其他异常停在等待循环。此测试不提供通用崩溃转储。
+4. 阶段 04 在四色条测试之后显示主屏 “8975 04” 和背屏 “04”。宿主独立校验两个旋转方向的字形和整帧内容。
+
+构建只向临时 DTS 添加 64 位 chosen initrd 边界，指向 4096 字节的固定测试数据。SEC 根据编译时的完整 FDT 和数据 CRC32 检查一致性。E10 表示 FDT 或 GIC PCD 不匹配，E11 表示数据缺失或损坏，两者均在 DXE 前返回。CRC 仅用于测试。没有文件系统、可执行负载或真实 x0 交接。
 
 ## 复现
 
@@ -48,13 +59,17 @@ python3 tools/emulate.py
 
 | QEMU virt 范围（左闭右开） | 用途 |
 | --- | --- |
+| 0x08000000 – 0x08010000 | 模拟 GICD |
+| 0x080a0000 – 0x080c0000 | 模拟 GICR |
 | 0x09000000 – 0x09001000 | PL011，仅串口输出 |
 | 0x40ff0000 – 0x40ff0004 | 入口检查字 |
 | 0x41000000 – 0x41200000 | RAM 中的 FD |
 | 0x41200000 – 0x41240000 | SEC 栈 |
 | 0x41300000 – 0x41310000 | Madrid DTB 槽 |
+| 0x41400000 – 0x41401000 | SEC 和 DXE 共享日志页 |
+| 0x41500000 – 0x41501000 | 测试 initrd |
 | 0x42000000 – 0x50000000 | DXE 堆及临时帧缓冲 |
 
-[模拟器测试](tools/emulate.py) 使用单核 Cortex-A72、EL1、256 MiB RAM，不接磁盘或网络。无检查字时应无串口输出，缺失 FDT 时仅应出现 SEC，有效输入须按顺序输出 SEC、DXE、SM8975 HOB OK、两路 GOP 校验值、ISOLATED 和 HALT。宿主限时终止等待中的 QEMU。入口检查用于防止误用，不能保证手机启动安全。
+[模拟器测试](tools/emulate.py) 使用单核 Cortex-A72、EL1、256 MiB RAM，不接磁盘或网络。无检查字时应无串口输出，缺失 FDT、缺失或损坏测试数据时应报告相应错误码。正常输入须完成四个阶段并输出 HALT。宿主限时终止等待中的 QEMU。入口检查用于防止误用，不能保证手机启动安全。
 
-该配置没有编程 SM8975 的 GIC、定时器、SMMU、UFS、UART 或 DSI。仍需只读证据确认 固件可分配内存和具名动态保留区、引导参数、可继承的帧缓冲地址及行跨度、正常系统恢复路径。完整 [UniXNU 固件集成](https://unixnu.com/porting/uefi-firmware) 还需 RAM-disk、DiskIo、FAT、菜单和 DarwinBoot 交接。本阶段不包含这些模块，不修改 Madrid 的 `example = true` 保护，也不表示 iOS 或 XNU 可启动。
+该配置没有编程 SM8975 的 GIC、定时器、SMMU、UFS、UART 或 DSI。仍需只读证据确认固件可分配内存和具名动态保留区、引导参数、可继承的帧缓冲地址及行跨度、正常系统恢复路径。完整 [UniXNU 固件集成](https://unixnu.com/porting/uefi-firmware) 还需 RAM-disk、DiskIo、FAT、菜单和 DarwinBoot 交接。本阶段不包含这些模块，不修改 Madrid 的 `example = true` 保护，也不表示 iOS 或 XNU 可启动。
