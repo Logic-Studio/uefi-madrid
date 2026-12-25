@@ -1,4 +1,4 @@
-"""v0.3.8 Madrid hardware observations. Host only unless --collect is supplied."""
+"""Review archived Madrid observations offline. No device access."""
 import argparse
 import json
 from pathlib import Path
@@ -41,45 +41,6 @@ def named_regions(text, specs):
     return found
 
 
-def collect(live, memory):
-    import runtime
-    from inventory import nodes, memory as parse_memory
-    read = runtime.reader()
-    require(read("cat /sys/devices/soc0/soc_id") == "707" and
-            read("cat /sys/devices/soc0/chip_family") == "0xaa" and
-            read("cat /sys/devices/soc0/revision") == "2.0", "SoC identity")
-    logs = read("dmesg | grep -F 'OF: reserved mem:' || true")
-    blob = read("cat /sys/firmware/fdt", binary=True)
-    tree = nodes(blob)
-    chosen = tree["/chosen"]
-    info = uart(tree)
-    current = parse_memory(tree)
-    require(all(current[k] == memory[k] for k in ("fixed", "dynamic", "other", "overlaps")),
-            "reserved-memory changed")
-    require(struct.unpack_from(">QQ", blob, struct.unpack_from(">I", blob, 16)[0]) == (0, 0),
-            "new FDT header reservation")
-    require(current["memory_reg_pairs"] == live["memory_reg"] and
-            runtime.display_links(tree) == live["display_memory"], "board layout changed")
-    iomem = read("cat /proc/iomem")
-    for label, key in (("System RAM", "system_ram"), ("reserved", "reserved")):
-        require(runtime.ranges(iomem, label) == runtime.spans(live[key]), "RAM map changed")
-    require(re.search(r"^ *0*a9c000-0*a9ffff : a9c000\.serial serial@a9c000$", iomem, re.M),
-            "UART missing in iomem")
-    require(not any("efi" in k.lower() for k in chosen) and
-            read("test -d /sys/firmware/efi || echo absent") == "absent" and
-            not any(b"simple-framebuffer" in n.get("compatible", b"") for n in tree.values()),
-            "new firmware interface requires review")
-    args = chosen["bootargs"].rstrip(b"\0").split()
-    require({v for v in args if v.startswith(b"console=")} == {b"console=ttynull"},
-            "review console routing")
-    require(read("cat /sys/firmware/fdt", binary=True) == blob, "unstable FDT")
-    return dict(build=runtime.BUILD, soc_id=707, chip_family="0xaa", uart=info,
-                android_console="ttynull", fdt_bytes=len(blob),
-                initrd=[hex(struct.unpack(">Q", chosen["linux,initrd-"+key])[0])
-                        for key in ("start", "end")],
-                named_observations=named_regions(logs, memory["dynamic"]))
-
-
 def review(sample, live, memory):
     import runtime
     require(CONFIG["validation"]["device_boot"] is False, "simulation setting")
@@ -114,7 +75,6 @@ def review(sample, live, memory):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("board", type=Path)
-    parser.add_argument("--collect", action="store_true")
     parser.add_argument("--ota", type=Path)
     args = parser.parse_args()
     checked_repo(args.board, PIN)
@@ -123,9 +83,7 @@ if __name__ == "__main__":
     from inventory import nodes
     live, memory = runtime.evidence("runtime"), runtime.evidence("memory-map")
     runtime.verify(live)
-    sample = json.loads(SAMPLE.read_text()) if not args.collect else collect(live, memory)
-    if args.collect:
-        print(json.dumps(sample, indent=2))
+    sample = json.loads(SAMPLE.read_text())
     report = review(sample, live, memory)
     if args.ota:
         for version in ("31", "36"):
@@ -136,5 +94,5 @@ if __name__ == "__main__":
     path = ROOT / "Build/bringup.json"
     path.parent.mkdir(exist_ok=True)
     path.write_text(json.dumps(report, indent=2) + "\n", encoding="ascii")
-    print("Madrid v0.3.8: device boot blocked,", len(report["exclusions"]),
+    print("Madrid offline: device boot blocked,", len(report["exclusions"]),
           "exclusions, no physical allocations")

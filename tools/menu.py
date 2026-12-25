@@ -96,9 +96,9 @@ def session(cmd, manual=False, darwin=False):
                 # Preserve each independent serial trace, including early failures.
                 suffix = "darwin" if darwin else "menu"
                 trace = directory / f"{suffix}-{len(list(directory.glob(suffix + '-*.log'))):02}.log"
-                trace.write_bytes(output)
                 vm.kill()
                 vm.wait()
+                trace.write_bytes(output)
 
 
 if __name__ == "__main__":

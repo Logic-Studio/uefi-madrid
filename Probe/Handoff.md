@@ -79,6 +79,6 @@ python3 tools/bringup.py ../madrid
 python3 tools/test_bringup.py ../madrid -v
 ```
 
-有两版解包目录时，可追加 --ota 和包含 31、36 的父目录。仅在明确指定 --collect 时，脚本通过已授权且唯一的 Madrid ADB transport 读取运行信息。输出限定字段，不保存原始 FDT、内核日志、命令行或设备标识符。新出现的具名候选只供复核，阻止沿用旧结论。
+有两版解包目录时，可追加 --ota 和包含 31、36 的父目录。此版仅检查归档样本，不连接 ADB。
 
 Build/bringup.json 报告原厂、Android 与串口排除区间。区间可能重叠，不可累加或将补集视为可用 RAM。现有 12 个动态区加 fastrpc_far_region 仍未定位，物理分配许可为空。原厂入口状态、EFI 内存归属、启动扫描缓冲和返回 Android 后再次正常开机仍未验证。坚持保留原厂 XBL 和 UEFI。
