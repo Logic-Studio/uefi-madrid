@@ -1,4 +1,4 @@
-"""Check the actual FD including its LZMA nested FV. Only eight AArch64 images allowed."""
+"""Check the actual FD including its LZMA nested FV. Require the complete lab AArch64 module set."""
 import hashlib
 import lzma
 from struct import unpack_from

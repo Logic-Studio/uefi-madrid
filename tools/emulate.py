@@ -74,9 +74,11 @@ def command(cookie=True, dtb=True, fixture=True, altered=None, argument=0x413000
     return cmd
 
 
-def run(cookie, dtb=True, fixture=True, altered=None, argument=0x41300000):
+def run(cookie, dtb=True, fixture=True, altered=None, argument=0x41300000, *, wrong_cpu=False):
     cmd = command(cookie, dtb, fixture, altered, argument)
-    if argument == 0x41300000 and cookie and dtb and fixture and not altered:
+    if wrong_cpu:
+        cmd[cmd.index("-cpu") + 1] = "cortex-a72"
+    elif argument == 0x41300000 and cookie and dtb and fixture and not altered:
         from menu import session
         return session(cmd)
     try:
@@ -87,11 +89,15 @@ def run(cookie, dtb=True, fixture=True, altered=None, argument=0x41300000):
 
 
 if __name__ == "__main__":
+    if run(True, wrong_cpu=True):
+        raise SystemExit("unexpected output on an unrelated CPU")
+    print("A72 negative control silent with a valid lab cookie")
     if run(False):
         raise SystemExit("unexpected output without loader cookie")
     print("No-cookie control: serial silent for 2 seconds")
-    if run(True, argument=0xffff0000) != b"MADRID:SEC\nMADRID:E09 X0\n":
-        raise SystemExit("unexpected loader x0 must stop before pointer access")
+    wrong_x0 = run(True, argument=0xffff0000)
+    if wrong_x0 != b"MADRID:SEC\nMADRID:E09 X0\n":
+        raise SystemExit(f"unexpected loader x0 result {wrong_x0[:256]!r}")
     print("Wrong x0 control: SEC only")
     if run(True, False) != b"MADRID:SEC\nMADRID:E10 FDT\n":
         raise SystemExit("missing DTB must stop before DXE")
