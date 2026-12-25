@@ -6,15 +6,19 @@
   ENTRY_POINT = MadridEntry
 
 [Sources]
+  Menu.c
+  RamDisk.c
   Madrid.c
   VirtProbe.S
 
 [Packages]
+  UniXNUPkg/UniXNUPkg.dec
   MdePkg/MdePkg.dec
   MdeModulePkg/MdeModulePkg.dec
   ArtPkg/ArtPkg.dec
 
 [LibraryClasses]
+  DxeServicesLib
   UefiDriverEntryPoint
   UefiBootServicesTableLib
   SerialPortLib
@@ -30,7 +34,14 @@
   gMadridEntryArgGuid
 
 [Protocols]
+  gEfiDiskIoProtocolGuid
+  gEfiSimpleFileSystemProtocolGuid
+  gEfiSimpleTextInProtocolGuid
+  gEfiSerialIoProtocolGuid
+  gUniXNUMenuPluginProtocolGuid
+  gEfiBlockIoProtocolGuid
+  gEfiDevicePathProtocolGuid
   gEfiGraphicsOutputProtocolGuid
 
 [Depex]
-  TRUE
+  gEfiBlockIoProtocolGuid

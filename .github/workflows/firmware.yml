@@ -1,4 +1,4 @@
-name: Madrid minimal firmware
+name: Madrid Mu and UniXNU
 on: [push, pull_request]
 permissions:
   contents: read
@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: Logic-Studio/UniXNU-madrid
-          ref: 42203074cf8c635c983570377d4f472b1817f655
+          ref: 4de0da5e23023f7fdcd9895ba5ba914cedbe6047
           path: madrid
           persist-credentials: false
       - uses: actions/checkout@v6
@@ -35,16 +35,59 @@ jobs:
           ref: 5176230be635d8ea5c54af475d7ab642c3f2717e
           path: soc
           persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: devicetree-org/pylibfdt
+          ref: cfff805481bdea27f900c32698171286542b8d3c
+          path: mu/Mu_Basecore/MdePkg/Library/BaseFdtLib/libfdt
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: UniXNU/UniXNU
+          ref: main
+          path: unixnu
+          persist-credentials: false
+      - name: Fetch the DarwinBoot revision selected by UniXNU
+        working-directory: unixnu
+        run: git submodule update --init --depth 1 -- drivers/DarwinBoot
       - name: Host prerequisites
         run: |
           sudo apt-get update -qq
           sudo apt-get install --no-install-recommends -y clang-18 llvm-18 lld-18 uuid-dev nasm acpica-tools qemu-system-arm device-tree-compiler
           python3 -m pip install --user --break-system-packages antlr4-python3-runtime==4.13.2 regex pefile
+      - name: Validate both Madrid page configurations
+        run: python3 -B madrid/tools/check_board.py --soc soc --upstream unixnu
+      - name: Execute standalone ARM64 probe with synthetic services
+        working-directory: board
+        run: |
+          python3 -m pip install --user --break-system-packages unicorn==2.1.4 pefile==2024.8.26
+          python3 Probe/build.py ../mu/Mu_Basecore clang-18 ld.lld-18
+          python3 Probe/test_probe.py
+      - name: Verify original firmware exclusions against Madrid evidence
+        run: |
+          python3 board/tools/stock.py madrid
+          python3 board/tools/test_stock.py -v
+      - name: Compare Madrid hardware observations without ADB
+        run: |
+          python3 board/tools/bringup.py madrid
+          python3 board/tools/test_bringup.py madrid -v
+      - name: Decode FAT12 geometry and menu config
+        run: python3 board/tools/test_fat.py -v
       - name: Check memory boundaries
         run: python3 board/tools/test_map.py -v
       - name: Build SEC, DXE core and Madrid DXE
-        run: bash board/tools/build.sh mu madrid soc
+        run: bash board/tools/build.sh mu madrid soc unixnu
       - name: Reject malformed firmware
         run: python3 board/tools/test_fd.py
       - name: Exercise the volatile firmware
         run: python3 board/tools/emulate.py
+      - name: Verify both DarwinEnter handoffs after ExitBootServices
+        run: python3 board/tools/handoff.py
+      - name: Save lab frames and serial traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: madrid-menu
+          path: board/Build/menu/
+          if-no-files-found: error
+          retention-days: 7
