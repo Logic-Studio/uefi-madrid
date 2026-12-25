@@ -1,0 +1,342 @@
+{
+  "builds": {
+    "31": {
+      "xbl": {
+        "entry": "0x1491dfa8",
+        "loads": [
+          [
+            "0x1490a000",
+            "0x1491d000"
+          ],
+          [
+            "0x1491d000",
+            "0x14a13000"
+          ],
+          [
+            "0x14a13000",
+            "0x14a3a000"
+          ],
+          [
+            "0xd802c000",
+            "0xd8050000"
+          ]
+        ]
+      },
+      "xbl_config": {
+        "entry": "0x148c0000",
+        "loads": [
+          [
+            "0x148c0000",
+            "0x148c1000"
+          ],
+          [
+            "0x148c1000",
+            "0x148cc000"
+          ],
+          [
+            "0x148cc000",
+            "0x148dc000"
+          ],
+          [
+            "0x148dc000",
+            "0x148dd000"
+          ]
+        ]
+      },
+      "uefi": {
+        "entry": "0xc6800000",
+        "loads": [
+          [
+            "0xc6800000",
+            "0xc6b69000"
+          ]
+        ],
+        "payload": "SEC AArch64 TE"
+      },
+      "android_esp": {
+        "entry": "0x9fa00000",
+        "loads": [
+          [
+            "0x9fa00000",
+            "0x9fa50000"
+          ]
+        ],
+        "payload": "LinuxLoader AArch64 EFI application"
+      },
+      "uefi_dtb": {
+        "entry": "0xc7700000",
+        "loads": [
+          [
+            "0xc7700000",
+            "0xc774cec8"
+          ]
+        ]
+      }
+    },
+    "36": {
+      "xbl": {
+        "entry": "0x1491dfa8",
+        "loads": [
+          [
+            "0x1490a000",
+            "0x1491d000"
+          ],
+          [
+            "0x1491d000",
+            "0x14a13000"
+          ],
+          [
+            "0x14a13000",
+            "0x14a3a000"
+          ],
+          [
+            "0xd802c000",
+            "0xd8050000"
+          ]
+        ]
+      },
+      "xbl_config": {
+        "entry": "0x148c0000",
+        "loads": [
+          [
+            "0x148c0000",
+            "0x148c1000"
+          ],
+          [
+            "0x148c1000",
+            "0x148cc000"
+          ],
+          [
+            "0x148cc000",
+            "0x148dc000"
+          ],
+          [
+            "0x148dc000",
+            "0x148dd000"
+          ]
+        ]
+      },
+      "uefi": {
+        "entry": "0xc6800000",
+        "loads": [
+          [
+            "0xc6800000",
+            "0xc6b69000"
+          ]
+        ],
+        "payload": "SEC AArch64 TE"
+      },
+      "android_esp": {
+        "entry": "0x9fa00000",
+        "loads": [
+          [
+            "0x9fa00000",
+            "0x9fa50000"
+          ]
+        ],
+        "payload": "LinuxLoader AArch64 EFI application"
+      },
+      "uefi_dtb": {
+        "entry": "0xc7700000",
+        "loads": [
+          [
+            "0xc7700000",
+            "0xc774cec8"
+          ]
+        ]
+      }
+    }
+  },
+  "variants": {
+    "5": {
+      "HLOS1": [
+        "0x89d80000",
+        "0x89e00000"
+      ],
+      "PIL_Reserved": [
+        "0x89e00000",
+        "0xab900000"
+      ],
+      "Display_Demura": [
+        "0xab900000",
+        "0xae580000"
+      ],
+      "DBI_Dump": [
+        "0xbe400000",
+        "0xc42e0000"
+      ],
+      "DXE_Heap": [
+        "0xae580000",
+        "0xbd400000"
+      ],
+      "DXE_Heap2": [
+        "0xc4800000",
+        "0xc6400000"
+      ]
+    },
+    "9": {
+      "HLOS1": [
+        "0x83e00000",
+        "0x87600000"
+      ],
+      "PIL_Reserved": [
+        "0x87600000",
+        "0xa5a00000"
+      ],
+      "Display_Demura": [
+        "0xa5a00000",
+        "0xa8680000"
+      ],
+      "DBI_Dump": [
+        "0xa8680000",
+        "0xac5f0000"
+      ],
+      "DXE_Heap": [
+        "0xac5f0000",
+        "0xb8600000"
+      ],
+      "WLAN_MSA": [
+        "0xb8600000",
+        "0xb9200000"
+      ],
+      "DXE_Heap2": [
+        "0xb9200000",
+        "0xbd500000"
+      ]
+    }
+  },
+  "variant_info": {
+    "5": {
+      "compatible": "qcom,hawi-default-uefi-1.0",
+      "chip_info": [
+        "0xaa0000",
+        "0x10000"
+      ]
+    },
+    "9": {
+      "compatible": "qcom,maili-default-uefi-1.0",
+      "chip_info": [
+        "0xad0000",
+        "0x10000"
+      ]
+    }
+  },
+  "stock_only": {
+    "NOMAP": [
+      "0x80000000",
+      "0x81960000"
+    ],
+    "RSRV0": [
+      "0x81960000",
+      "0x81a00000"
+    ],
+    "XBL_DT": [
+      "0x81a00000",
+      "0x81a60000"
+    ],
+    "AOP": [
+      "0x81c00000",
+      "0x81ca0000"
+    ],
+    "TME": [
+      "0x81ca0000",
+      "0x81ce4000"
+    ],
+    "UEFI_Log": [
+      "0x81ce4000",
+      "0x81d24000"
+    ],
+    "VOLTAGE_PLAN": [
+      "0x81e00000",
+      "0x81f00000"
+    ],
+    "PDP_NS": [
+      "0x81f00000",
+      "0x82000000"
+    ],
+    "SOCCP_SDI": [
+      "0x823a0000",
+      "0x823e0000"
+    ],
+    "QUP_FW": [
+      "0x82460000",
+      "0x82478000"
+    ],
+    "PvmFw": [
+      "0x824a0000",
+      "0x825a0000"
+    ],
+    "TZ_STAT": [
+      "0x82600000",
+      "0x82700000"
+    ],
+    "SMEM": [
+      "0x82700000",
+      "0x82b00000"
+    ],
+    "FV_Region": [
+      "0xc6400000",
+      "0xc6800000"
+    ],
+    "UEFI_FD": [
+      "0xc6800000",
+      "0xc7500000"
+    ],
+    "UEFI_LIBUFDT_BUFFER": [
+      "0xc7500000",
+      "0xc7600000"
+    ],
+    "Info_Blk": [
+      "0xc7600000",
+      "0xc7601000"
+    ],
+    "Log_Buffer": [
+      "0xc7601000",
+      "0xc7610000"
+    ],
+    "CPU_Vectors": [
+      "0xc7610000",
+      "0xc7611000"
+    ],
+    "MMU_PageTables": [
+      "0xc7611000",
+      "0xc7614000"
+    ],
+    "SEC_Heap": [
+      "0xc7614000",
+      "0xc76c4000"
+    ],
+    "UEFI_Stack": [
+      "0xc76c4000",
+      "0xc76f4000"
+    ],
+    "UEFI_RESV": [
+      "0xc76f4000",
+      "0xc7700000"
+    ],
+    "UEFI_DTB": [
+      "0xc7700000",
+      "0xc7800000"
+    ],
+    "Kernel": [
+      "0xc7800000",
+      "0xd7800000"
+    ],
+    "XBL_Ramdump": [
+      "0xd7800000",
+      "0xd79c0000"
+    ],
+    "Global_SYNC": [
+      "0xd7a00000",
+      "0xd7c00000"
+    ],
+    "TAGS": [
+      "0xd8800000",
+      "0xdfda0000"
+    ],
+    "Display_Reserved": [
+      "0xf8c60000",
+      "0xfb760000"
+    ]
+  }
+}

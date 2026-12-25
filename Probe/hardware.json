@@ -1,0 +1,19 @@
+{
+  "build": "OS4.0.36.0.XEOCNXM",
+  "soc_id": 707,
+  "chip_family": "0xaa",
+  "uart": {
+    "stdout_path": "/soc/geniqup@ac0000/serial@a9c000:115200n8",
+    "reg": [
+      "0xa9c000",
+      "0xaa0000"
+    ]
+  },
+  "android_console": "ttynull",
+  "fdt_bytes": 1154871,
+  "initrd": [
+    "0xd183a000",
+    "0xd77ff47c"
+  ],
+  "named_observations": {}
+}

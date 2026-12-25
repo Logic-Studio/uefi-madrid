@@ -9,18 +9,28 @@ EFI_STATUS
 EFIAPI
 PlatformPeim (VOID)
 {
-  // The lab loader supplies a bounded FDT slot instead of a phone entry register.
-  UINT64 Dtb = MADRID_LAB_DTB;
+  // The simulation accepts exactly one slot before touching loader data.
+  UINT64 Dtb = *(volatile UINT64 *)(UINTN)0x41400FF0;
+  if (Dtb != MADRID_LAB_DTB) {
+    STATIC UINT8 Error[] = "MADRID:E09 X0\n";
+    SerialPortWrite (Error, sizeof (Error) - 1);
+    return EFI_COMPROMISED_DATA;
+  }
 
   if ((CalculateCrc32 ((VOID *)(UINTN)Dtb, MADRID_FDT_SIZE) != MADRID_FDT_CRC) ||
-      (mMadrid.GicD != FixedPcdGet64 (PcdGicDistributorBase)) ||
-      (mMadrid.GicR != FixedPcdGet64 (PcdGicRedistributorsBase))) {
+      (0x08000000 != FixedPcdGet64 (PcdGicDistributorBase)) ||
+      (0x080a0000 != FixedPcdGet64 (PcdGicRedistributorsBase))) {
     STATIC UINT8 Error[] = "MADRID:E10 FDT\n";
     SerialPortWrite (Error, sizeof (Error) - 1);
     return EFI_COMPROMISED_DATA;
   }
-  // FDT CRC above pins the chosen properties verified during the build.
-  if (CalculateCrc32 ((VOID *)(UINTN)TEST_BASE, TEST_SIZE) != TEST_CRC) {
+  // The packed test leaves /chosen empty so fallback cannot mask a broken mailbox.
+  CONST UINT64 *Mailbox = (CONST UINT64 *)(UINTN)MAILBOX_BASE;
+  if (Mailbox[0] == 0x314B44524E584E55ULL) {
+    if (Mailbox[1] != PACKED_BASE || Mailbox[2] < 32 || Mailbox[2] > TEST_SIZE) {
+      return EFI_COMPROMISED_DATA;
+    }
+  } else if (CalculateCrc32 ((VOID *)(UINTN)TEST_BASE, TEST_SIZE) != TEST_CRC) {
     STATIC UINT8 Error[] = "MADRID:E11 INITRD\n";
     SerialPortWrite (Error, sizeof (Error) - 1);
     return EFI_COMPROMISED_DATA;

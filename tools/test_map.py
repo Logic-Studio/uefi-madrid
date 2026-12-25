@@ -20,6 +20,11 @@ class MapTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "phone region collision"):
                 map_header(regions, [span])
 
+    def test_gic_frames(self):
+        profile = CONFIG["validation"]
+        self.assertEqual((profile["cpus"], profile["cpu"], profile["device_boot"]), (8, "cortex-a710", False))
+        self.assertEqual(CONFIG["virt_regions"]["Virt_GicR"], [0x080a0000, profile["cpus"] * 0x20000])
+
     def test_invalid_map(self):
         for pair in ([0x41000000, 4096], [0x41300001, 4096], [0x41300000, 0],
                      [0x50000000, 4096], [0xfffffffffffff000, 8192]):
