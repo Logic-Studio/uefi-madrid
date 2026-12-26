@@ -1,0 +1,52 @@
+{
+  "build": 51971178845,
+  "device_host": "a5466d9f25c24b9c03b42168826ab2150ba4e070",
+  "firmware": {
+    "SILICIUM_UEFI.fd": "0276874265746ef0d8820eef95a22bdc9cf447026a53dd79d1a43db784bae3fd",
+    "madrid-xnu.dtb": "ccc774f9da74686749bf623ba74517064cf75999420340e2843aa64963d38106"
+  },
+  "kernel": "6694b6665d49ac6d6598af62c192050eb9d19f6fc6b42d09e1903071c9d4fdcb",
+  "qemu": "QEMU emulator version 11.2.0 (v11.2.0-12142-g6a538989ad)",
+  "runs": [
+    {
+      "at_lookup": {
+        "devices": 0,
+        "events": 0,
+        "reads": 0,
+        "start_seen": true
+      },
+      "chain": "6933bc5f5d179eb45706f1050bfd741d65f51d6b6cae7360d418428dd1e47dbd",
+      "console": "d80294271d4f44028f6c2f92f61d27cbfc13f0ec2886eb5b4cbb80af58a7b7d2",
+      "exit_status": 1,
+      "lookup_count": 1,
+      "order": [
+        "OS",
+        "SystemOS"
+      ],
+      "root_errno": 80,
+      "root_lookup_verified": true,
+      "uart": "7483438676146724d870c014f4cb76ad0cf95eb2a7cf30106271535bf0b1a8d1"
+    },
+    {
+      "at_lookup": {
+        "devices": 0,
+        "events": 0,
+        "reads": 0,
+        "start_seen": true
+      },
+      "chain": "b2226fc12b14ea232166bf27131237c4c43a34885e35c1baff347f7d34074532",
+      "console": "90586257d0eead8897cbff9b72517f9465ec0519f7a4228db324ceae36317484",
+      "exit_status": 1,
+      "lookup_count": 1,
+      "order": [
+        "SystemOS",
+        "OS"
+      ],
+      "root_errno": 80,
+      "root_lookup_verified": true,
+      "uart": "782928e3c92979f717d750688441a2fc0ea837fe1473388cb5d78ecbf56e647c"
+    }
+  ],
+  "uefi_host": "91cdbc4053a96deaffdf0095c614d9ca30df38b1",
+  "upstream": "ef97191f9624513d043f72de91f778d8e3f4f3d3"
+}

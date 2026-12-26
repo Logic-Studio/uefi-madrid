@@ -28,6 +28,12 @@ python3 tools/xnu_chain.py --bundle ../madrid-qemu-fd --upstream ../UniXNU \
 
 本地 `chain.json` 记录构建来源、文件摘要、停点和在线计数。检查 `root_lookup_verified` 和 `timer_hits`，不要将根设备查找等同于认证成功。
 
+### 在根设备查找前观测存储
+
+主机工具 `xnu_chain.run` 可选的 `before_root` 只在核对提供方注册、撤销该断点后调用一次。调用方通过调试器观察存储启动，返回时保持来宾停在真实的 IOFindBSDRoot、panic 或未绑定入口。工具重新读取 PC，保留原有的致命停止、串口、寄存器、控制台和平台检查。此处不会再发一次继续命令。不提供回调时保持原有流程。
+
+[两种接盘顺序](evidence/pre-root.json)使用同一 [16 KiB 内核构建](https://github.com/Logic-Studio/UniXNU-madrid/actions/runs/51971178845) 和 [Mu 固件](https://github.com/Logic-Studio/uefi-madrid/actions/runs/51935112311)。模拟器到达 IOFindBSDRoot 时已进入第一个块驱动，两次均在该位置停住一次。随后 D93OS 挂载，原厂认证返回 EAUTH 80，命令退出 1。没有运行 launchd 或真机。固件载荷无需变化。
+
 ## DarwinBoot 交接
 
 1. 构建使用 UniXNU 选定的 [DarwinBoot](https://github.com/UniXNU/DarwinBoot) 原始 INF、C 和汇编，通过 APRIORI 从固件卷加载，注册 UniXNU loader v2。菜单第三项通过原生 xnu 类型请求加载 KERNEL、KERNEL.ADT 和 INITRD。
