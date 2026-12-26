@@ -34,6 +34,8 @@ def prepare(upstream, stage, output):
         boot = stream.read(512)
         stream.seek(-512, 2)
         tail = stream.read(512)
+        print("FAT geometry", volume.stat().st_size, boot[11:36].hex(), repr(boot[82:90]),
+              boot[510:].hex(), "nonzero tail bytes", sum(b != 0 for b in tail), flush=True)
         require(boot[82:90] == b"FAT32   " and boot[510:] == b"\x55\xaa"
                 and boot[11:13] == b"\0\x02" and int.from_bytes(boot[32:36], "little") == size // 512
                 and volume.stat().st_size == size and tail == bytes(512), "FAT32 geometry or slack")
