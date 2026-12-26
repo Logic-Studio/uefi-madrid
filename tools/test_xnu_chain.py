@@ -3,7 +3,7 @@ import struct
 from types import SimpleNamespace
 import unittest
 
-from xnu_chain import handoff, memory_reader, timer, transcript
+from xnu_chain import handoff, memory_reader, observe, resume, timer, transcript
 
 
 class HandoffTests(unittest.TestCase):
@@ -63,6 +63,52 @@ DARWINBOOT: inputs validated; exiting boot services
                     data.replace(b"46d71490", b"72000000"), data.replace(b"0 drivers", b"1 drivers")):
             with self.assertRaises(ValueError):
                 transcript(bad, self.state(), "-v")
+
+    def test_pre_root_already_stopped(self):
+        events = []
+        ready = dict(handoff={}, providers=[])
+        def request(command):
+            events.append(command)
+            return "T05thread:01"
+        def listener(send, info, image, s):
+            self.assertIs(send, request)
+            self.assertIs(info, ready)
+            events.append("observer")
+            return "T05thread:02"
+        self.assertEqual(resume(request, {}, None, None, None), "T05thread:01")
+        self.assertEqual(resume(request, ready, None, None, listener), "T05thread:02")
+        self.assertEqual(events, ["c", "observer"])
+        for info in ({}, {"handoff": {}}, {"providers": []}):
+            with self.assertRaises(ValueError):
+                resume(request, info, None, None, listener)
+        for status in ("S05", "E01", None, "T09"):
+            with self.assertRaises(ValueError):
+                resume(request, ready, None, None, lambda *args: status)
+
+    def test_pre_root_keeps_fatal_stops(self):
+        names = {k: self.VA + 4 * i for i, k in enumerate(
+            ("trust_cache_runtime_init", "IOFindBSDRoot", "panic", "unixnu_fileset_unmapped", "arm_init"))}
+        s = SimpleNamespace(symbols=lambda _: names, PROVIDERS={}, registrations=lambda *_: [])
+        for last in ("panic", "unixnu_fileset_unmapped", "arm_init"):
+            events = []
+            pcs = iter((names["trust_cache_runtime_init"], names[last]))
+            def request(cmd):
+                if cmd.startswith(("Z1,", "z1,")):
+                    return "OK"
+                if cmd == "g":
+                    return struct.pack("<33Q", *([0] * 32 + [next(pcs)])).hex()
+                events.append(cmd)
+                return "T05"
+            def listener(*args):
+                events.append("observer")
+                return "T05"
+            info = dict(events=[], handoff={})
+            error = "unexpected pre-root return" if last == "arm_init" else "guest stop at " + last
+            with self.assertRaisesRegex(ValueError, error):
+                observe(request, info, None, s, before_root=listener)
+            self.assertEqual(events, ["c", "observer"])
+            if last != "arm_init":
+                self.assertEqual(info["stop"]["pc"], hex(names[last]))
 
     def test_interrupted_timer(self):
         sent = []

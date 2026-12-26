@@ -127,7 +127,21 @@ def platform_counters(read, names, s):
     return s.counters({"memory": memory}, names)
 
 
-def observe(request, info, image, s):
+def resume(request, info, image, s, before_root):
+    """A pre-root observer returns at the real root lookup or a fatal stop.
+
+    The normal chain still owns all its stops and reads the PC independently.
+    In particular we must not continue past IOFindBSDRoot a second time.
+    """
+    if before_root is None:
+        return request("c")
+    require("handoff" in info and "providers" in info, "pre-root observer before registration")
+    status = before_root(request, info, image, s)
+    require(isinstance(status, str) and status.startswith("T05"), "pre-root observer lost the VM stop")
+    return status
+
+
+def observe(request, info, image, s, *, before_root=None):
     names = s.symbols(image)
     watched = {names[key]: key for key in ("arm_init", *s.PROVIDERS, "trust_cache_runtime_init",
                "IOFindBSDRoot", "panic", "unixnu_fileset_unmapped")}
@@ -136,14 +150,18 @@ def observe(request, info, image, s):
 
     read = memory_reader(request)
     records = []
+    early = None
     for _ in range(len(watched)):
-        status = request("c")
+        status = resume(request, info, image, s, early)
         require(status[:1] in ("T", "S"), "unexpected guest stop")
         regs = bytes.fromhex(request("g"))
         values = struct.unpack_from("<33Q", regs)
         pc = values[32]
         require(pc in watched, "unexpected execution address")
         reason = watched.pop(pc)
+        if early is not None:
+            require(reason in ("IOFindBSDRoot", "panic", "unixnu_fileset_unmapped"), "unexpected pre-root return")
+            early = None
         info["events"].append(dict(name=reason, pc=hex(pc)))
         if reason in ("panic", "unixnu_fileset_unmapped"):
             info["stop"] = dict(pc=hex(pc), lr=hex(values[30]), x0=hex(values[0]))
@@ -157,6 +175,7 @@ def observe(request, info, image, s):
             report = dict(trace_events=records, memory={f"{names[key]:x}:8": read(names[key], 8).hex()
                           for key in s.PROVIDERS.values()})
             info["providers"] = s.registrations(report, names)
+            early = before_root
         if reason == "IOFindBSDRoot":
             require("handoff" in info and "providers" in info, "missing earlier stops")
             magic, size, used, _, ptr = struct.unpack("<IIIIQ", read(names["msgbuf"], 24))
@@ -197,7 +216,7 @@ def timer(request, info, image, s):
             state["sched_tick"] > 1 and all(state["armcpu_core_sgi"]), "no timer or self-IPI")
 
 
-def run(a, s, info, cmd, image, after_root):
+def run(a, s, info, cmd, image, after_root, *, before_root=None):
     from gdb_packets import Packets
     info["qemu"] = subprocess.check_output([cmd[0], "--version"], text=True).splitlines()[0]
     info["root_lookup_verified"] = False
@@ -222,7 +241,7 @@ def run(a, s, info, cmd, image, after_root):
                 with connection:
                     connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
                     request = Packets(connection).request
-                    log = observe(request, info, image, s)
+                    log = observe(request, info, image, s, before_root=before_root)
                     (a.out / "console.log").write_bytes(log)
                     after_root(request, info, image, s)
             finally:
