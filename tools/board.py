@@ -36,6 +36,7 @@ def map_header(regions, exclusions):
     # These boundaries are also used by the DSC, loader and SEC entry code.
     expected = {"Virt_GicD": [0x08000000, 0x10000], "Virt_GicR": [0x080a0000, 0x100000],
                 "PackedInitrd": [0x41600000, 0x100000],
+                "XnuInitrd": [0x70000000, 0x8000000],
                 "TestInitrd": [0x41500000, 0x100000], "EarlyLog": [0x41400000, 0x1000], "Virt_PL011": [0x09000000, 0x1000], "UEFI_FD": [0x41000000, 0x200000],
                 "UEFI_Stack": [0x41200000, 0x40000], "Madrid_Fdt": [0x41300000, 0x10000],
                 "DXE_Heap": [0x42000000, 0x2e000000]}
@@ -53,7 +54,7 @@ def map_header(regions, exclusions):
 
 
 def generate(board, soc, upstream):
-    checked_repo(board, "4de0da5e23023f7fdcd9895ba5ba914cedbe6047")
+    checked_repo(board, "898756e8993efc07354a733cda0950b8d8d06366")
     checked_repo(soc, "5176230be635d8ea5c54af475d7ab642c3f2717e")
     sys.path.insert(0, str(board / "tools"))
     import runtime
@@ -82,6 +83,25 @@ def generate(board, soc, upstream):
     start, end = [int.from_bytes(chosen["linux,initrd-" + k], "big") for k in ("start", "end")]
     require([start, end - start] == CONFIG["virt_regions"]["TestInitrd"]
             and len(fixture) == end - start, "test initrd boundaries")
+    # A second compiled FDT keeps the original FAT12 tests independent of the
+    # 128 MiB upstream FAT32 payload. Both initrds are outside the DXE heap.
+    xnu_base, xnu_size = CONFIG["virt_regions"]["XnuInitrd"]
+    require(xnu_base + xnu_size <= CONFIG["validation"]["mailbox"], "XNU volume bounds")
+    xnu_source = source.with_name("madrid-xnu.dts")
+    xnu_source.write_bytes((board / "dts/madrid.dts").read_bytes() +
+                           (f"\n/ {{ chosen {{ linux,initrd-start = <0 {xnu_base:#x}>; "
+                            f"linux,initrd-end = <0 {xnu_base+xnu_size:#x}>; }}; }};\n").encode("ascii"))
+    xnu_dtb = xnu_source.with_suffix(".dtb")
+    subprocess.run(["dtc", "-I", "dts", "-O", "dtb", "-i", soc / "dts", "-i", board / "dts",
+                    "-o", xnu_dtb, xnu_source], check=True)
+    xnu = xnu_dtb.read_bytes()
+    other = nodes(xnu)
+    require(len(xnu) == len(blob) and xnu != blob, "XNU DTB size")
+    for prop, expected in (("start", xnu_base), ("end", xnu_base + xnu_size)):
+        key = "linux,initrd-" + prop
+        require(other["/chosen"][key] == expected.to_bytes(8, "big"), "XNU FDT bounds")
+        other["/chosen"][key] = chosen[key]
+    require(other == tree, "unexpected XNU FDT difference")
     root = tree["/"]
     require(strings(root["compatible"]) == ["xiaomi,madrid", "qcom,sm8975"] and
             cells(root["qcom,board-id"]) == [0x10008, 0] and
@@ -150,6 +170,9 @@ def generate(board, soc, upstream):
     rows = ["// Generated from UniXNU-madrid. Ranges are exclusions, never RAM grants.",
             f"#define MADRID_FDT_SIZE {len(blob)}",
             f"#define MADRID_FDT_CRC {zlib.crc32(blob):#x}U",
+            f"#define MADRID_XNU_FDT_CRC {zlib.crc32(xnu):#x}U",
+            f"#define XNU_BASE {xnu_base:#x}ULL",
+            f"#define XNU_SIZE {xnu_size}",
             f"#define MAILBOX_BASE {mailbox:#x}ULL",
             f"#define PACKED_BASE {CONFIG['virt_regions']['PackedInitrd'][0]:#x}ULL",
             f"#define TEST_BASE {start:#x}ULL",

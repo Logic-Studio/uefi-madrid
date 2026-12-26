@@ -8,11 +8,11 @@
 #include <Library/BaseMemoryLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 
-BOOLEAN CheckRamDisk (EFI_HANDLE *Disk);
+BOOLEAN CheckRamDisk (EFI_HANDLE *Disk, BOOLEAN *Xnu);
 
 // Expect exactly one producer in the virtual machine.
 BOOLEAN
-CheckRamDisk (EFI_HANDLE *Disk)
+CheckRamDisk (EFI_HANDLE *Disk, BOOLEAN *Xnu)
 {
   STATIC CONST EFI_GUID Vendor = {
     0xa9c6827c, 0x1bd8, 0x410c, { 0x88, 0x5a, 0xc4, 0x65, 0x00, 0xf7, 0xd8, 0x36 }
@@ -34,23 +34,30 @@ CheckRamDisk (EFI_HANDLE *Disk)
   }
   EFI_BLOCK_IO_MEDIA *Media = Io->Media;
   if (Media == NULL || !Media->ReadOnly || !Media->MediaPresent ||
-      Media->BlockSize != 512 || Media->LastBlock != 2047 || Media->IoAlign != 1) {
+      Media->BlockSize != 512 || Media->IoAlign != 1 ||
+      (Media->LastBlock != 2047 && Media->LastBlock != 262143)) {
     return FALSE;
   }
   UINT32 Id = Media->MediaId;
   if (Io->ReadBlocks (Io, Id, 0, sizeof (Data), Data) != EFI_SUCCESS) {
     return FALSE;
   }
-  if (Data[510] != 0x55 || Data[511] != 0xaa || CompareMem (Data + 54, "FAT12   ", 8)) {
+  EFI_LBA Last = Media->LastBlock;
+  *Xnu = Last == 262143;
+  if (Data[510] != 0x55 || Data[511] != 0xaa || Data[11] != 0 || Data[12] != 2 || Data[21] != 0xf8 ||
+      (*Xnu ? (CompareMem (Data + 82, "FAT32   ", 8) != 0 ||
+               Data[17] != 0 || Data[18] != 0 || Data[19] != 0 || Data[20] != 0 ||
+               Data[32] != 0 || Data[33] != 0 || Data[34] != 4 || Data[35] != 0)
+            : CompareMem (Data + 54, "FAT12   ", 8) != 0)) {
     return FALSE;
   }
   *Disk = Handle;
   return Io->ReadBlocks (Io, Id + 1, 0, 512, Data) == EFI_MEDIA_CHANGED &&
          Io->ReadBlocks (Io, Id, 0, 511, Data) == EFI_BAD_BUFFER_SIZE &&
-         Io->ReadBlocks (Io, Id, 2047, 1024, Data) == EFI_INVALID_PARAMETER &&
-         Io->ReadBlocks (Io, Id, 2048, 512, Data) == EFI_INVALID_PARAMETER &&
-         Io->WriteBlocks (Io, Id, 2047, 512, Data) == EFI_WRITE_PROTECTED &&
-         Io->ReadBlocks (Io, Id, 2047, 512, Data) == EFI_SUCCESS &&
+         Io->ReadBlocks (Io, Id, Last, 1024, Data) == EFI_INVALID_PARAMETER &&
+         Io->ReadBlocks (Io, Id, Last + 1, 512, Data) == EFI_INVALID_PARAMETER &&
+         Io->WriteBlocks (Io, Id, Last, 512, Data) == EFI_WRITE_PROTECTED &&
+         Io->ReadBlocks (Io, Id, Last, 512, Data) == EFI_SUCCESS &&
          IsZeroBuffer (Data, 512);
 }
 
@@ -75,14 +82,16 @@ CheckVolume (EFI_HANDLE Disk)
   EFI_SIMPLE_FILE_SYSTEM_PROTOCOL *Fs;
   EFI_FILE_PROTOCOL *Root;
   EFI_FILE_PROTOCOL *File;
-  UINT8 Bytes[512];
+  UINT8 Bytes[2048];
   UINTN Size = sizeof (Bytes);
   EFI_STATUS Status;
 
   gBS->ConnectController (Disk, NULL, NULL, FALSE);
   if (Failed ("disk", gBS->HandleProtocol (Disk, &gEfiDiskIoProtocolGuid, (VOID **)&Io)) ||
-      Failed ("read BPB", Io->ReadDisk (Io, 1, 510, 3, Bytes)) ||
-      Bytes[0] != 0x55 || Bytes[1] != 0xaa || Bytes[2] != 0xf8 ||
+      Failed ("read BPB", Io->ReadDisk (Io, 1, 0, 512, Bytes)) ||
+      Bytes[510] != 0x55 || Bytes[511] != 0xaa || Bytes[15] || Bytes[14] == 0 ||
+      Failed ("FAT media", Io->ReadDisk (Io, 1, (UINT64)Bytes[14] * 512 - 1, 2, Bytes)) ||
+      Bytes[1] != 0xf8 ||
       Failed ("filesystem", gBS->HandleProtocol (Disk, &gEfiSimpleFileSystemProtocolGuid, (VOID **)&Fs)) ||
       Failed ("root", Fs->OpenVolume (Fs, &Root))) {
     return FALSE;

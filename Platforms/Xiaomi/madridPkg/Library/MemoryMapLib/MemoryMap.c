@@ -13,6 +13,7 @@ STATIC EFI_MEMORY_REGION_DESCRIPTOR mMap[] = {
   {"TestInitrd", MAP_TestInitrd, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
   {"PackedInitrd", MAP_PackedInitrd, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
   {"DXE_Heap", MAP_DXE_Heap, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"XnuInitrd", MAP_XnuInitrd, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
   {"VirtMailbox", MAP_VirtMailbox, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK}
 };
 

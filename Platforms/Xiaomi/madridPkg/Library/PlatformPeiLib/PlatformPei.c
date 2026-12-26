@@ -17,7 +17,8 @@ PlatformPeim (VOID)
     return EFI_COMPROMISED_DATA;
   }
 
-  if ((CalculateCrc32 ((VOID *)(UINTN)Dtb, MADRID_FDT_SIZE) != MADRID_FDT_CRC) ||
+  UINT32 DtbCrc = CalculateCrc32 ((VOID *)(UINTN)Dtb, MADRID_FDT_SIZE);
+  if (((DtbCrc != MADRID_FDT_CRC) && (DtbCrc != MADRID_XNU_FDT_CRC)) ||
       (0x08000000 != FixedPcdGet64 (PcdGicDistributorBase)) ||
       (0x080a0000 != FixedPcdGet64 (PcdGicRedistributorsBase))) {
     STATIC UINT8 Error[] = "MADRID:E10 FDT\n";
@@ -26,7 +27,18 @@ PlatformPeim (VOID)
   }
   // The packed test leaves /chosen empty so fallback cannot mask a broken mailbox.
   CONST UINT64 *Mailbox = (CONST UINT64 *)(UINTN)MAILBOX_BASE;
-  if (Mailbox[0] == 0x314B44524E584E55ULL) {
+  if (DtbCrc == MADRID_XNU_FDT_CRC) {
+    // TEST_BASE holds only the host's transport length and CRC in this mode.
+    // Neither the firmware nor the guest accepts an address from that record.
+    CONST UINT32 *Record = (CONST UINT32 *)(UINTN)TEST_BASE;
+    if ((Mailbox[0] != 0) || (Record[0] != 0x554E584D) ||
+        (Record[1] != XNU_SIZE) ||
+        (Record[2] != CalculateCrc32 ((VOID *)(UINTN)XNU_BASE, XNU_SIZE))) {
+      STATIC UINT8 Error[] = "MADRID:E12 XNU VOLUME\n";
+      SerialPortWrite (Error, sizeof (Error) - 1);
+      return EFI_COMPROMISED_DATA;
+    }
+  } else if (Mailbox[0] == 0x314B44524E584E55ULL) {
     if (Mailbox[1] != PACKED_BASE || Mailbox[2] < 32 || Mailbox[2] > TEST_SIZE) {
       return EFI_COMPROMISED_DATA;
     }
