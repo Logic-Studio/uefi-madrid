@@ -47,7 +47,8 @@ def prepare(upstream, stage, output):
                       for f in folder.rglob("*") if f.is_file())
 
     with tempfile.TemporaryDirectory(dir=output) as tmp:
-        subprocess.run(["mcopy", "-s", "-i", volume.resolve(), "::/EFI", Path(tmp).resolve()], check=True)
+        # A drive letter in mcopy's destination is a DOS drive selector on Windows.
+        subprocess.run(["mcopy", "-s", "-i", volume.resolve(), "::/EFI", "."], cwd=tmp, check=True)
         require(contents(stage) == contents(Path(tmp)), "FAT32 readback mismatch")
     record = output / "transport.bin"
     record.write_bytes(struct.pack("<4sII", b"MXNU", size, crc))
@@ -62,7 +63,7 @@ def command(bundle, volume, record, output):
     boot = output / "entry.bin"
     boot.write_bytes(loader(regions["Madrid_Fdt"][0]))
     args = ["qemu-system-aarch64", "-machine", "virt,virtualization=off,secure=off,gic-version=3",
-            "-accel", "tcg", "-cpu", profile["cpu"], "-m", str(profile["ram_mib"]),
+            "-accel", "tcg", "-cpu", profile["cpu"], "-m", f"{profile['ram_mib']}M",
             "-smp", str(profile["cpus"]), "-nodefaults", "-display", "none", "-nic", "none",
             "-serial", "stdio", "-monitor", "none", "-no-reboot",
             "-device", "loader,addr=0x40ff0000,data=0x4d414452,data-len=4"]
