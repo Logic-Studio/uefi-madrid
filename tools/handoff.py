@@ -6,7 +6,7 @@ from payload import SEED, VA
 
 def validate(ram):
     def read(pa, size):
-        require(0x40000000 <= pa <= 0x70000000 - size, "guest address")
+        require(0x40000000 <= pa <= 0x72000000 - size, "guest address")
         with ram.open("rb") as stream:
             stream.seek(pa - 0x40000000)
             data = stream.read(size)
@@ -23,7 +23,7 @@ def validate(ram):
     require(struct.unpack_from("<Q", args, 0x478)[0] == size, "actual memory")
     video, display, row, width, height, depth = struct.unpack_from("<6Q", args, 40)
     require((display, row, width, height, depth) == (1, 4864, 1208, 2624, 32), "GOP ABI")
-    require(pa + size <= video <= 0x70000000 - row * height, "video overlaps owned RAM")
+    require(pa + size <= video <= 0x72000000 - row * height, "video overlaps owned RAM")
     require(args[108:].split(b"\0", 1)[0] == b"madrid-lab outside-bs=0 payload-disk-outside=0 outside-splash-tail=0", "command line")
     tree_va, length = struct.unpack_from("<QI", args, 96)
     address = tree_va - va + pa
@@ -46,7 +46,7 @@ def validate(ram):
             require(ranges, "no outside memory in final EFI map")
             prev = 0x42000000
             for a, b in ranges:
-                require(prev <= a < b <= 0x70000000 and (a | b) % 4096 == 0, "outside bounds")
+                require(prev <= a < b <= 0x72000000 and (a | b) % 4096 == 0, "outside bounds")
                 require(a >= pa + size and (b <= video or a >= video + row*height),
                         "outside memory overlaps window or GOP")
                 prev = b
@@ -55,7 +55,7 @@ def validate(ram):
             buf, length_in, kind, state, _ = struct.unpack_from("<QQIIQ", tree, start + 32)
             print(f"EFI initrd source={buf:#x} type={kind} state={state:#x}")
             require(length_in == len(SEED) and state & 3 == 3 and kind == 4 and
-                    buf >= pa + size and buf + length_in <= 0x70000000,
+                    buf >= pa + size and buf + length_in <= 0x72000000,
                     "final EFI map did not identify initrd")
         tree[start:start+count] = bytes(count)
     require(tree == source and b"iPhone17,1" in tree and b"xiaomi,madrid" in tree, "ADT drift")

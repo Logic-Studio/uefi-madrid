@@ -285,9 +285,9 @@ CheckPlatform (VOID)
   return Syndrome == 0xF2000020;
 }
 
-BOOLEAN CheckRamDisk (EFI_HANDLE *Disk);
+BOOLEAN CheckRamDisk (EFI_HANDLE *Disk, BOOLEAN *Xnu);
 BOOLEAN CheckVolume (EFI_HANDLE Disk);
-EFI_STATUS StartMenu (EFI_HANDLE Image, EFI_HANDLE Display);
+EFI_STATUS StartMenu (EFI_HANDLE Image, EFI_HANDLE Display, BOOLEAN Xnu);
 
 EFI_STATUS EFIAPI
 MadridEntry (EFI_HANDLE Image, EFI_SYSTEM_TABLE *Table)
@@ -316,16 +316,19 @@ MadridEntry (EFI_HANDLE Image, EFI_SYSTEM_TABLE *Table)
       Log ("MADRID:ISOLATED\n");
       if (DrawStatus (Main, FALSE) && DrawStatus (Rear, TRUE) && Checksum (Main) == Main->Crc) {
         EFI_HANDLE Disk;
-        if (CheckRamDisk (&Disk)) {
-          Log ("MADRID:05 UniXNURamDiskDxe 2048x512 READONLY OK\n");
+        BOOLEAN Xnu;
+        if (CheckRamDisk (&Disk, &Xnu)) {
+          Log (Xnu ? "MADRID:05 UniXNURamDiskDxe 458752x512 READONLY OK\n" :
+                     "MADRID:05 UniXNURamDiskDxe 2048x512 READONLY OK\n");
           if (!CheckVolume (Disk)) {
             Log ("MADRID:E06 VOLUME\n");
           } else {
-            Log ("MADRID:06 DiskIo FAT12 unixnu.toml OK\n");
+            Log (Xnu ? "MADRID:06 DiskIo FAT32 unixnu.toml OK\n" :
+                       "MADRID:06 DiskIo FAT12 unixnu.toml OK\n");
             CHAR8 Marker[64];
             AsciiSPrint (Marker, sizeof (Marker), "MADRID:FRAME %08x\n", (UINT32)Main->Mode.FrameBufferBase);
             Log (Marker);
-            if (EFI_ERROR (StartMenu (Image, Main->Handle)) || Checksum (Rear) != Rear->Crc) {
+            if (EFI_ERROR (StartMenu (Image, Main->Handle, Xnu)) || Checksum (Rear) != Rear->Crc) {
               Log ("MADRID:E07 MENU\n");
             } else {
               Log ("MADRID:07 MENU RETURN OK\nMADRID:HALT\n");

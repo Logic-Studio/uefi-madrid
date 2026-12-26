@@ -85,7 +85,7 @@
 
 [PcdsFixedAtBuild]
   gArmTokenSpaceGuid.PcdSystemMemoryBase|0x40000000
-  gArmTokenSpaceGuid.PcdSystemMemorySize|0x30000000
+  gArmTokenSpaceGuid.PcdSystemMemorySize|0x32000000
   gArmPlatformTokenSpaceGuid.PcdCPUCoresStackBase|0x41200000
   gArmPlatformTokenSpaceGuid.PcdCPUCorePrimaryStackSize|0x40000
   gEfiMdePkgTokenSpaceGuid.PcdDebugPropertyMask|0

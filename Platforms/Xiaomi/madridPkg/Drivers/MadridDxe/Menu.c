@@ -11,6 +11,7 @@
 #include <Protocol/UniXNUMenuPlugin.h>
 
 STATIC BOOLEAN Waiting;
+STATIC BOOLEAN XnuVolume;
 STATIC EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL LabOutput;
 
 // Route DarwinBoot Print() diagnostics to the same diskless PL011 session.
@@ -92,7 +93,7 @@ Diagnostics (UNIXNU_MENU_PLUGIN_PROTOCOL *This, EFI_GRAPHICS_OUTPUT_PROTOCOL *Go
     return EFI_DEVICE_ERROR;
   }
   Status (This, 0, L"Madrid / QEMU   1208 x 2624");
-  Status (This, 1, L"FAT12   1 MiB   read only");
+  Status (This, 1, XnuVolume ? L"FAT32  224 MiB  read only" : L"FAT12   1 MiB   read only");
   Status (This, 2, L"Press any key to return");
   SerialPortWrite (Line, sizeof (Line) - 1);
   if (EFI_ERROR (gBS->WaitForEvent (1, &Input.WaitForKey, &Index))) {
@@ -106,10 +107,10 @@ STATIC UNIXNU_MENU_PLUGIN_PROTOCOL Tool = {
   L"Madrid diagnostics", Diagnostics
 };
 
-EFI_STATUS StartMenu (EFI_HANDLE Image, EFI_HANDLE Display);
+EFI_STATUS StartMenu (EFI_HANDLE Image, EFI_HANDLE Display, BOOLEAN Xnu);
 
 EFI_STATUS
-StartMenu (EFI_HANDLE Image, EFI_HANDLE Display)
+StartMenu (EFI_HANDLE Image, EFI_HANDLE Display, BOOLEAN Xnu)
 {
   STATIC CONST EFI_GUID App = {
     0x9b665204, 0xa133, 0x47a2, { 0x93, 0x96, 0x9e, 0x2b, 0x37, 0x0a, 0x4e, 0x25 }
@@ -120,6 +121,7 @@ StartMenu (EFI_HANDLE Image, EFI_HANDLE Display)
   UINTN Size;
   EFI_STATUS Result;
 
+  XnuVolume = Xnu;
   Input.ReadKeyStroke = ReadKey;
   Input.Reset = ResetInput;
   Serial.Revision = EFI_SERIAL_IO_PROTOCOL_REVISION;

@@ -15,7 +15,7 @@ from board import ROOT, require
 def snapshot(ram, address, path):
     width, height, stride = 1208, 2624, 1216
     length = height * stride * 4
-    require(0x42000000 <= address <= 0x70000000 - length, "outside GOP heap")
+    require(0x42000000 <= address <= 0x72000000 - length, "outside GOP heap")
     with ram.open("rb") as stream:
         stream.seek(address - 0x40000000)
         raw = stream.read(length)

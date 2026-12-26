@@ -1,0 +1,179 @@
+{
+  "firmware": {
+    "uefi": "3c8def3718958c631d96be3b2caef7b3fd27ac91",
+    "unixnu": "ccd2dc1b4e25d518e007812f39ce375164c8cebe",
+    "darwinboot": "28bf7aead2e1aa5db8433c58db5d3c9bad8bc71d",
+    "sha256": {
+      "SILICIUM_UEFI.fd": "c6b424cb61ab8dfbbdf4dd367f926918cc41a0637ffc6929af9478b9ef3e495b",
+      "madrid-xnu.dtb": "ccc774f9da74686749bf623ba74517064cf75999420340e2843aa64963d38106"
+    }
+  },
+  "source_build": "1d3f3b1065a6ca2c4482bc27788a83d41fbafe66",
+  "source_upstream": "ccd2dc1b4e25d518e007812f39ce375164c8cebe",
+  "prelink_reports": {
+    "com.apple.security.Image4": {
+      "0xfffffff00b11beac": 1,
+      "0xfffffff00b11bf24": 1,
+      "0xfffffff00b11bf90": 1,
+      "0xfffffff00b11bfb0": 1
+    }
+  },
+  "volume": "2ebbcc858137ff736b31ccaf0c24d9690f2b8b51ed7b7527a56a3fa986349793",
+  "stage": {
+    "EFI/UniXNU/unixnu.toml": "b1c8d459606698401d4d477c83fc6d96972947c786a17a93362635dacf5d770a",
+    "EFI/UniXNU/Payloads/kernel.macho": "cbe1105eba989b97b50e079e14b42211067be1bba6ead1b5e31ec539fbdf71b2",
+    "EFI/UniXNU/Payloads/kernel.macho.adt": "8a9d1b0e89bae6b418486c1f2e4e6cf4a40d73da2488eca72a8cdd82ac148b56",
+    "EFI/UniXNU/Payloads/kernel.macho.trustcache": "a2a2566f41c6d3e7a48ba14a0502226c2d85eb2775587ac58c5433116b382d2c"
+  },
+  "events": [
+    {
+      "name": "arm_init",
+      "pc": "0xfffffff00b430624"
+    },
+    {
+      "name": "img4_interface_register",
+      "pc": "0xfffffff00b2795c8"
+    },
+    {
+      "name": "image4_v2_interface_register",
+      "pc": "0xfffffff00b279634"
+    },
+    {
+      "name": "amfi_interface_register",
+      "pc": "0xfffffff00b27965c"
+    },
+    {
+      "name": "trust_cache_runtime_init",
+      "pc": "0xfffffff00b0f34d4"
+    },
+    {
+      "name": "IOFindBSDRoot",
+      "pc": "0xfffffff00b35bfec"
+    }
+  ],
+  "qemu": "QEMU emulator version 11.2.0 (v11.2.0-12142-g6a538989ad)",
+  "root_lookup_verified": true,
+  "handoff": {
+    "level": 1,
+    "window": 536870912,
+    "physical_base": "0x43004000",
+    "virtual_base": "0xfffffff007004000",
+    "adt_bytes": 12672,
+    "args_pa": "0x48958000",
+    "framebuffer": "0x70b53000",
+    "row_bytes": 4864,
+    "width": 1208,
+    "height": 2624,
+    "depth": 32
+  },
+  "providers": [
+    "img4_interface_register",
+    "image4_v2_interface_register",
+    "amfi_interface_register",
+    "trust_cache_runtime_init"
+  ],
+  "console": {
+    "version": "Darwin Kernel Version 25.5.0: Sat Dec 26 10:13:14 UTC 2026; runner:ios-obj/DEVELOPMENT_ARM64_BCM2837",
+    "boot_args": "-v serial=3 debug=0x14e kt_fixed_zones=120 smp=1 ml-timeout-global-scale=100 madrid-log-args=1 armcpu-self-ipi=1"
+  },
+  "platform": {
+    "armdt_platform_configured": 1,
+    "armdt_platform_cpu_count": 8,
+    "armdt_platform_bus_count": 1,
+    "armdt_platform_device_count": 3,
+    "armdt_platform_defaults_count": 1,
+    "armdt_platform_nvram_proxy": 1
+  },
+  "timer_hits": 17,
+  "timer": {
+    "armdt_platform_configured": 1,
+    "armdt_platform_cpu_count": 8,
+    "armdt_platform_bus_count": 1,
+    "armdt_platform_device_count": 3,
+    "armdt_platform_defaults_count": 1,
+    "armdt_platform_nvram_proxy": 1,
+    "_ZL15gCoreOnlineMask": 255,
+    "armcpu_ipi_sent": 40,
+    "processor_avail_count": 8,
+    "sched_tick": 64,
+    "armcpu_registered": 1,
+    "armcpu_gic_ready": 1,
+    "armcpu_timer_interrupts": 17,
+    "armcpu_irq_phase": 2,
+    "armcpu_irq_id": 27,
+    "armcpu_ipi_interrupts": 40,
+    "armcpu_smp_running": 7,
+    "armcpu_core_sgi": [
+      5,
+      20,
+      8,
+      3,
+      1,
+      1,
+      1,
+      1
+    ],
+    "armcpu_smp_requested": 1,
+    "armcpu_smp_conduit": 2,
+    "armcpu_smp_step": [
+      0,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3
+    ],
+    "armcpu_smp_fail": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "armcpu_smp_seen_mpidr": [
+      0,
+      2147483649,
+      2147483650,
+      2147483651,
+      2147483652,
+      2147483653,
+      2147483654,
+      2147483655
+    ],
+    "armcpu_smp_psci_rc": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "armcpu_core_timer": [
+      12,
+      1,
+      2,
+      2,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "entry_pa": "0x46d71490",
+  "uart": "7c7be6dda5ce7a9f2db2e92069a175db8ebd70cd3262b6dc13d51911fe91ec1f",
+  "kernel_log": "3f9019f7fe2e3810cdd51f22d17498d054c6fb9688048396b22626b05589bb00",
+  "environment": "QEMU TCG only, no system disk",
+  "physical_device": false,
+  "root_authenticated": false,
+  "ignition_returned": false,
+  "launchd_observed": false,
+  "host_observer": "73824302f8de8698b48a7b3eda72c9228b150766",
+  "stage5_report": "2888a98c47cdda2010eb990af0da1222a23dc2bb112c587b6d31c62667712574"
+}
