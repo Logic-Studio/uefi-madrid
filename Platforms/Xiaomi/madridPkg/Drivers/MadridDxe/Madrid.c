@@ -318,7 +318,7 @@ MadridEntry (EFI_HANDLE Image, EFI_SYSTEM_TABLE *Table)
         EFI_HANDLE Disk;
         BOOLEAN Xnu;
         if (CheckRamDisk (&Disk, &Xnu)) {
-          Log (Xnu ? "MADRID:05 UniXNURamDiskDxe 262144x512 READONLY OK\n" :
+          Log (Xnu ? "MADRID:05 UniXNURamDiskDxe 458752x512 READONLY OK\n" :
                      "MADRID:05 UniXNURamDiskDxe 2048x512 READONLY OK\n");
           if (!CheckVolume (Disk)) {
             Log ("MADRID:E06 VOLUME\n");

@@ -79,7 +79,7 @@ def command(bundle, volume, record, output):
 
 
 def smoke(upstream):
-    """Exercise the same 128 MiB volume with the public synthetic receiver in CI."""
+    """Exercise the same 224 MiB volume with the public synthetic receiver in CI."""
     from menu import session
     directory = ROOT / "Build"
     bundle = directory / "qemu-mu"
@@ -110,7 +110,7 @@ def smoke(upstream):
         require(exc.stdout == b"MADRID:SEC\nMADRID:E12 XNU VOLUME\n", "bad CRC control")
     else:
         raise ValueError(f"guest stopped unexpectedly: {bad.stderr[:256]!r}")
-    print("128 MiB FAT32 handoff passed, wrong transport CRC rejected")
+    print("224 MiB FAT32 handoff passed, wrong transport CRC rejected")
 
 
 if __name__ == "__main__":

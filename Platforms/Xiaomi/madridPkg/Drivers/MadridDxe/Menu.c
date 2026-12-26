@@ -93,7 +93,7 @@ Diagnostics (UNIXNU_MENU_PLUGIN_PROTOCOL *This, EFI_GRAPHICS_OUTPUT_PROTOCOL *Go
     return EFI_DEVICE_ERROR;
   }
   Status (This, 0, L"Madrid / QEMU   1208 x 2624");
-  Status (This, 1, XnuVolume ? L"FAT32  128 MiB  read only" : L"FAT12   1 MiB   read only");
+  Status (This, 1, XnuVolume ? L"FAT32  224 MiB  read only" : L"FAT12   1 MiB   read only");
   Status (This, 2, L"Press any key to return");
   SerialPortWrite (Line, sizeof (Line) - 1);
   if (EFI_ERROR (gBS->WaitForEvent (1, &Input.WaitForKey, &Index))) {

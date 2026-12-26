@@ -37,7 +37,7 @@ CheckRamDisk (EFI_HANDLE *Disk, BOOLEAN *Xnu)
   EFI_BLOCK_IO_MEDIA *Media = Io->Media;
   if (Media == NULL || !Media->ReadOnly || !Media->MediaPresent ||
       Media->BlockSize != 512 || Media->IoAlign != 1 ||
-      (Media->LastBlock != 2047 && Media->LastBlock != 262143)) {
+      (Media->LastBlock != 2047 && Media->LastBlock != 458751)) {
     return FALSE;
   }
   UINT32 Id = Media->MediaId;
@@ -45,11 +45,11 @@ CheckRamDisk (EFI_HANDLE *Disk, BOOLEAN *Xnu)
     return FALSE;
   }
   EFI_LBA Last = Media->LastBlock;
-  *Xnu = Last == 262143;
+  *Xnu = Last == 458751;
   if (Data[510] != 0x55 || Data[511] != 0xaa || Data[11] != 0 || Data[12] != 2 || Data[21] != 0xf8 ||
       (*Xnu ? (CompareMem (Data + 82, "FAT32   ", 8) != 0 ||
                Data[17] != 0 || Data[18] != 0 || Data[19] != 0 || Data[20] != 0 ||
-               Data[32] != 0 || Data[33] != 0 || Data[34] != 4 || Data[35] != 0)
+               Data[32] != 0 || Data[33] != 0 || Data[34] != 7 || Data[35] != 0)
             : CompareMem (Data + 54, "FAT12   ", 8) != 0)) {
     return FALSE;
   }

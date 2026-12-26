@@ -17,7 +17,8 @@ class MapTests(unittest.TestCase):
         regions = CONFIG["virt_regions"]
         map_header(regions, [(0x40fff000, 0x41000000)])
         for span in [(0x41000000, 0x41001000), (0x4ffff000, 0x50001000),
-                     (0x70000000, 0x70001000), (0x77fff000, 0x78000000)]:
+                     (0x71fff000, 0x72000000), (0x72000000, 0x72001000),
+                     (0x7ffff000, 0x80000000)]:
             with self.assertRaisesRegex(ValueError, "phone region collision"):
                 map_header(regions, [span])
 
