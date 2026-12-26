@@ -73,6 +73,8 @@ jobs:
           python3 board/tools/test_bringup.py madrid -v
       - name: Decode FAT12 geometry and menu config
         run: python3 board/tools/test_fat.py -v
+      - name: Reject inconsistent XNU handoff observations
+        run: python3 board/tools/test_xnu_chain.py -v
       - name: Check memory boundaries
         run: python3 board/tools/test_map.py -v
       - name: Build SEC, DXE core and Madrid DXE
