@@ -9,6 +9,8 @@
 #include <Library/UefiBootServicesTableLib.h>
 
 BOOLEAN CheckRamDisk (EFI_HANDLE *Disk, BOOLEAN *Xnu);
+STATIC UINT8 mLastSector[512];
+STATIC EFI_LBA mLastBlock;
 
 // Expect exactly one producer in the virtual machine.
 BOOLEAN
@@ -52,13 +54,14 @@ CheckRamDisk (EFI_HANDLE *Disk, BOOLEAN *Xnu)
     return FALSE;
   }
   *Disk = Handle;
+  mLastBlock = Last;
   return Io->ReadBlocks (Io, Id + 1, 0, 512, Data) == EFI_MEDIA_CHANGED &&
          Io->ReadBlocks (Io, Id, 0, 511, Data) == EFI_BAD_BUFFER_SIZE &&
          Io->ReadBlocks (Io, Id, Last, 1024, Data) == EFI_INVALID_PARAMETER &&
          Io->ReadBlocks (Io, Id, Last + 1, 512, Data) == EFI_INVALID_PARAMETER &&
          Io->WriteBlocks (Io, Id, Last, 512, Data) == EFI_WRITE_PROTECTED &&
-         Io->ReadBlocks (Io, Id, Last, 512, Data) == EFI_SUCCESS &&
-         IsZeroBuffer (Data, 512);
+         Io->ReadBlocks (Io, Id, Last, 512, mLastSector) == EFI_SUCCESS &&
+         (*Xnu || IsZeroBuffer (mLastSector, sizeof (mLastSector)));
 }
 
 STATIC BOOLEAN
@@ -92,6 +95,8 @@ CheckVolume (EFI_HANDLE Disk)
       Bytes[510] != 0x55 || Bytes[511] != 0xaa || Bytes[15] || Bytes[14] == 0 ||
       Failed ("FAT media", Io->ReadDisk (Io, 1, (UINT64)Bytes[14] * 512 - 1, 2, Bytes)) ||
       Bytes[1] != 0xf8 ||
+      Failed ("last sector", Io->ReadDisk (Io, 1, mLastBlock * 512, sizeof (mLastSector), Bytes)) ||
+      CompareMem (Bytes, mLastSector, sizeof (mLastSector)) != 0 ||
       Failed ("filesystem", gBS->HandleProtocol (Disk, &gEfiSimpleFileSystemProtocolGuid, (VOID **)&Fs)) ||
       Failed ("root", Fs->OpenVolume (Fs, &Root))) {
     return FALSE;

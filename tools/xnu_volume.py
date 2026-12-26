@@ -7,6 +7,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 import zlib
 
 from board import CONFIG, ROOT, require
@@ -32,17 +33,22 @@ def prepare(upstream, stage, output):
     write_volume(stage.resolve(), volume.resolve(), "MADRID", size >> 20)
     with volume.open("rb") as stream:
         boot = stream.read(512)
-        stream.seek(-512, 2)
-        tail = stream.read(512)
-        print("FAT geometry", volume.stat().st_size, boot[11:36].hex(), repr(boot[82:90]),
-              boot[510:].hex(), "nonzero tail bytes", sum(b != 0 for b in tail), flush=True)
         require(boot[82:90] == b"FAT32   " and boot[510:] == b"\x55\xaa"
                 and boot[11:13] == b"\0\x02" and int.from_bytes(boot[32:36], "little") == size // 512
-                and volume.stat().st_size == size and tail == bytes(512), "FAT32 geometry or slack")
+                and volume.stat().st_size == size, "FAT32 geometry")
         stream.seek(0)
         crc = 0
         while chunk := stream.read(1024 * 1024):
             crc = zlib.crc32(chunk, crc)
+    # mtools can allocate clusters near either end. Check actual contents,
+    # independent of filename case or the contents of unallocated sectors.
+    def contents(folder):
+        return sorted((f.relative_to(folder).as_posix().casefold(), sha(f))
+                      for f in folder.rglob("*") if f.is_file())
+
+    with tempfile.TemporaryDirectory(dir=output) as tmp:
+        subprocess.run(["mcopy", "-s", "-i", volume.resolve(), "::/EFI", Path(tmp).resolve()], check=True)
+        require(contents(stage) == contents(Path(tmp)), "FAT32 readback mismatch")
     record = output / "transport.bin"
     record.write_bytes(struct.pack("<4sII", b"MXNU", size, crc))
     return volume, record
